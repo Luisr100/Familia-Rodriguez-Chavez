@@ -1,4 +1,4 @@
-const CACHE = "familia-rodriguez-v21";
+const CACHE = "familia-rodriguez-v22";
 const SHELL = [
   "./",
   "./index.html",
