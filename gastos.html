@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080c">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Control de Gastos de la Familia Rodríguez Chávez. Ingresos, facturas y el mes en vivo.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src 'self' blob: https://cdn.jsdelivr.net; child-src blob:; manifest-src 'self'; base-uri 'self'; object-src 'none'">
+  <title>Control de Gastos · Familia Rodríguez Chávez</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Outfit:wght@400;560;650&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/gastos.css">
+  <link rel="stylesheet" href="css/menu.css">
+</head>
+<body class="has-menu">
+  <button class="menu-btn" id="menuBtn" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="drawer">
+    <span aria-hidden="true"><i></i><i></i><i></i></span>
+  </button>
+  <noscript><p class="empty" style="padding:24px">Activa JavaScript para usar Control de Gastos.</p></noscript>
+  <div id="app"></div>
+  <div class="overlay" id="scanOverlay" aria-hidden="true">
+    <div class="scan-card" role="dialog" aria-labelledby="scanTitle">
+      <h2 id="scanTitle">Escanear factura</h2>
+      <p class="muted">Apunta la cámara al ticket. El gasto se guarda cuando confirmes el monto.</p>
+      <video id="scanVideo" playsinline muted autoplay hidden></video>
+      <img class="preview" id="scanPreview" alt="Vista previa de la factura" hidden>
+      <label class="file-btn">Tomar o elegir foto
+        <input id="scanFile" type="file" accept="image/*" capture="environment">
+      </label>
+      <div class="actions">
+        <button type="button" class="ghost" id="scanCamera">Abrir cámara</button>
+        <button type="button" class="primary" id="scanRead" disabled>Leer factura</button>
+      </div>
+      <progress id="scanProgress" max="1" value="0" hidden></progress>
+      <p class="note" id="scanStatus"></p>
+      <button type="button" class="linkish" id="scanClose">Cerrar</button>
+    </div>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="js/menu.js"></script>
+  <script type="module" src="js/gastos.js"></script>
+</body>
+</html>

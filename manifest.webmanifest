@@ -1,0 +1,11 @@
+{
+  "name": "Familia Rodríguez Chávez",
+  "short_name": "Familia",
+  "description": "Portal personal de la Familia Rodríguez Chávez. Control de gastos en vivo.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07080c",
+  "theme_color": "#07080c",
+  "lang": "es"
+}

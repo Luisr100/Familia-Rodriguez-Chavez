@@ -1,0 +1,178 @@
+.menu-btn {
+  position: relative;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid rgba(246, 241, 231, 0.12);
+  background: rgba(7, 8, 12, 0.82);
+  color: #f6f1e7;
+  border-radius: 14px;
+  padding: 0 12px;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+}
+
+.menu-btn > span:first-child {
+  width: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.menu-btn i {
+  display: block;
+  height: 2px;
+  background: #e4b15a;
+  border-radius: 2px;
+}
+
+.menu-btn .menu-label {
+  font: inherit;
+}
+
+body.has-menu .app {
+  padding-top: 16px;
+}
+
+body.has-menu .setup {
+  padding-top: 20px;
+}
+
+body.has-menu .toasts {
+  top: 72px;
+}
+
+.title-row,
+.page-title,
+.brand[data-menu-slot] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.page-title h1.page {
+  margin: 0;
+}
+
+html, body {
+  overflow-x: clip;
+}
+
+.scrim,
+.drawer {
+  position: fixed;
+  inset: 0;
+}
+
+.scrim {
+  z-index: 9;
+  background: rgba(0, 0, 0, 0.48);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.drawer {
+  z-index: 10;
+  width: min(420px, 92vw);
+  background: #0c0e14;
+  border-right: 1px solid rgba(246, 241, 231, 0.12);
+  transform: translateX(-105%);
+  transition: transform 0.28s ease;
+  padding: 28px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+}
+
+body.menu-open .scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.menu-open .drawer {
+  transform: none;
+}
+
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawer-head p {
+  margin: 0;
+  color: #b7b0a4;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+
+.drawer-head button {
+  border: 0;
+  background: transparent;
+  color: #f6f1e7;
+  cursor: pointer;
+  font-size: 22px;
+}
+
+.portal {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  text-decoration: none;
+  color: inherit;
+  padding: 16px;
+  border-radius: 22px;
+  border: 1px solid rgba(228, 177, 90, 0.35);
+  background: linear-gradient(180deg, rgba(228, 177, 90, 0.12), rgba(228, 177, 90, 0.03));
+}
+
+.portal.is-here {
+  border-color: rgba(228, 177, 90, 0.8);
+}
+
+.portal-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: #17140e;
+  color: #e4b15a;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 20px;
+}
+
+.portal-mark svg {
+  display: block;
+}
+
+.portal strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.portal small {
+  display: block;
+  margin-top: 4px;
+  color: #b7b0a4;
+  line-height: 1.4;
+  font-size: 14px;
+}
+
+.portal em {
+  display: inline-block;
+  margin-top: 10px;
+  color: #e4b15a;
+  font-style: normal;
+  font-size: 14px;
+}
