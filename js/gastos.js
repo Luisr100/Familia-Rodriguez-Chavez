@@ -210,8 +210,9 @@ function startSync() {
       if (note) note.textContent = live.detail || "";
     }
   });
-  state.sync.start();
-  state.sync.publish(state.ledger);
+  state.sync.start().then(() => {
+    if (state.sync) state.sync.publish(state.ledger);
+  });
 }
 
 function renderSetup() {

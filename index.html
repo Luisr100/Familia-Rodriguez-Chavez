@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#07080c">
   <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="Portal personal de la Familia Rodríguez Chávez.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; manifest-src 'self'; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084; manifest-src 'self'; base-uri 'self'; object-src 'none'">
   <title>Familia Rodríguez Chávez</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,5 +41,6 @@
   </main>
   <script src="js/menu.js"></script>
   <script src="js/hub.js"></script>
+  <script type="module" src="js/hub-live.js"></script>
 </body>
 </html>

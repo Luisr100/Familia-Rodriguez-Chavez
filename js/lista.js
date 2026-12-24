@@ -135,8 +135,9 @@ function startSync() {
         : (live.detail || "Sin enlace en vivo");
     }
   });
-  state.sync.start();
-  state.sync.resync(state.list);
+  state.sync.start().then(() => {
+    if (state.sync) state.sync.resync(state.list);
+  });
 }
 
 function addItem(name) {

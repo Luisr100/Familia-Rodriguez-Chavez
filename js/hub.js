@@ -100,6 +100,7 @@ function paintPulse() {
 paintPulse();
 window.addEventListener("storage", paintPulse);
 window.addEventListener("focus", paintPulse);
+window.addEventListener("fr-ledger", paintPulse);
 
 if (location.hostname.endsWith("github.io") && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
