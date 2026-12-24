@@ -102,10 +102,6 @@ h1 {
   line-height: 1.4;
 }
 
-.design-link {
-  color: var(--gold);
-}
-
 .pulse {
   margin: 28px auto 0;
   max-width: 460px;

@@ -9,13 +9,6 @@ const PORTALS = [
     action: "Volver al inicio →"
   },
   {
-    href: "disenos.html",
-    mark: "20",
-    title: "Elegir diseño",
-    detail: "Veinte estilos distintos para mirarlos juntos y escoger uno.",
-    action: "Ver los diseños →"
-  },
-  {
     href: "gastos.html",
     mark: "$",
     title: "Control de Gastos",
