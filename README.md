@@ -1,6 +1,6 @@
 # Familia Rodríguez Chávez
 
-Portal personal de la familia. La pantalla de inicio es oscura, muestra cada día un versículo bíblico sobre las finanzas en la Nueva Traducción Viviente (NTV) y el menú abre **Control de Gastos**, una libreta para anotar ingresos, escanear facturas y ver en qué se va el mes. **Crear lista del supermercado** abre la lista de la compra, con los productos de siempre y el cotejo en vivo. **Comparacion SM** abre la comparación de supermercados del Distrito Nacional. Adentro el título es Comparacion de supermercados, y los precios se actualizan cada semana.
+Portal personal de la familia. La pantalla de inicio es oscura, muestra cada día un versículo bíblico sobre las finanzas en la Nueva Traducción Viviente (NTV) y el menú abre **Control de Gastos**, una libreta para anotar ingresos, escanear facturas y ver en qué se va el mes. **Crear lista del supermercado** abre la lista de la compra, con los productos de siempre y el cotejo en vivo. **Comparacion SM** abre la comparación de supermercados del Distrito Nacional. Adentro el título es Comparacion de supermercados, y los precios se actualizan cada semana. **Consultar Versiones Biblicas** abre Consultar Biblia, con el índice de libros, la búsqueda y el texto de Bible Gateway.
 
 ## Cómo usarlo
 
