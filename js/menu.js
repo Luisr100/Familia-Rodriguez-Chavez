@@ -54,7 +54,7 @@ function mountMenu() {
     </div>
     ${PORTALS.map((portal) => `
       <a class="portal${portal.href === here ? " is-here" : ""}" href="${portal.href}">
-        <span class="portal-mark" aria-hidden="true">${portal.mark}</span>
+        <span class="portal-mark${portal.mark === "Inicio" ? " is-word" : ""}" aria-hidden="true">${portal.mark}</span>
         <span>
           <strong>${portal.title}</strong>
           <small>${portal.detail}</small>
