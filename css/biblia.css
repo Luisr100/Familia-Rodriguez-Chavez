@@ -1,0 +1,225 @@
+.biblia-page {
+  background:
+    radial-gradient(920px 520px at 50% -8%, rgba(228, 177, 90, 0.16), transparent 58%),
+    radial-gradient(640px 420px at 110% 110%, rgba(78, 92, 140, 0.2), transparent 55%),
+    var(--bg);
+}
+
+.biblia-app {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 78px 16px 48px;
+}
+
+.biblia-cover {
+  text-align: center;
+  padding: 12px 0 8px;
+}
+
+.biblia-cover .kicker {
+  margin: 0;
+  color: var(--gold);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.biblia-cover h1 {
+  margin: 12px 0 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 560;
+  font-size: clamp(42px, 8vw, 84px);
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+}
+
+.biblia-cover .rule {
+  width: 72px;
+  height: 1px;
+  margin: 22px auto;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+.biblia-cover .lede {
+  margin: 0 auto;
+  max-width: 520px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.lang-switch {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 22px 0 8px;
+}
+
+.lang-switch button,
+.chapter-grid button,
+.book-grid button {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: inherit;
+  border-radius: 14px;
+}
+
+.lang-switch button {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.lang-switch button.is-on,
+.book-grid button.is-on {
+  border-color: rgba(228, 177, 90, 0.8);
+  background: linear-gradient(180deg, rgba(228, 177, 90, 0.18), rgba(228, 177, 90, 0.04));
+  color: var(--gold);
+}
+
+.search-card,
+.index-card,
+.passage-card,
+.chapter-card {
+  margin-top: 16px;
+}
+
+.search-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1.3fr 1fr auto;
+  gap: 8px;
+}
+
+.search-grid label {
+  display: grid;
+  gap: 6px;
+}
+
+.search-grid span {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.search-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.search-actions .primary,
+.search-actions .ghost,
+.passage-actions .primary,
+.passage-actions .ghost {
+  min-height: 48px;
+  border-radius: 14px;
+  padding: 0 16px;
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 8px;
+}
+
+.book-grid button {
+  min-height: 48px;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+}
+
+.chapter-grid button {
+  min-height: 44px;
+}
+
+.section-label {
+  margin: 18px 0 10px;
+  color: var(--gold);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+
+.passage-card h2,
+.chapter-card h2,
+.index-card h2,
+.search-card h2 {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 560;
+}
+
+.passage-meta {
+  color: var(--gold);
+  margin: 0 0 12px;
+}
+
+.verse-block {
+  margin: 0 0 12px;
+  line-height: 1.55;
+  font-size: 18px;
+}
+
+.verse-block h3 {
+  margin: 18px 0 10px;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 22px;
+  font-weight: 560;
+}
+
+.verse-num {
+  color: var(--gold);
+  font-size: 12px;
+  margin-right: 6px;
+  vertical-align: super;
+}
+
+.passage-copy {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.compare-group {
+  margin-top: 18px;
+}
+
+.compare-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.compare-item strong {
+  display: block;
+  color: var(--gold);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.missing {
+  color: var(--muted);
+}
+
+.status {
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+
+.rtl {
+  direction: rtl;
+  text-align: right;
+}
+
+@media (max-width: 820px) {
+  .search-grid {
+    grid-template-columns: 1fr;
+  }
+}
