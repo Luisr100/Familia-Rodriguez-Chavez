@@ -9,6 +9,7 @@ const state = {
   version: "RVR1960",
   query: "4:10",
   chapter: 4,
+  liveQuery: "",
   passage: null,
   compare: null,
   status: "",
@@ -63,6 +64,134 @@ function defaultVersion() {
   if (state.lang === "en") return "NIV";
   if (state.lang === "es") return "RVR1960";
   return state.version || "RVR1960";
+}
+
+function fold(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9: ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function bookKeys(book) {
+  return [book.es, book.en, book.id].map(fold);
+}
+
+function parseLiveQuery(raw) {
+  const text = String(raw || "").trim();
+  const match = text.match(/^(.*?)(?:\s+(\d+)(?::(\d+))?)?$/);
+  const name = (match?.[1] || text).trim();
+  const chapter = match?.[2] ? Number(match[2]) : null;
+  const verse = match?.[3] ? Number(match[3]) : null;
+  return { name, chapter, verse, foldedName: fold(name), folded: fold(text) };
+}
+
+function matchingBooks(foldedName) {
+  if (!foldedName) return [];
+  return books().filter((book) => bookKeys(book).some((key) => key.includes(foldedName) || foldedName.includes(key)));
+}
+
+function liveResults(raw) {
+  const parsed = parseLiveQuery(raw);
+  if (!parsed.folded) return [];
+  const results = [];
+  const namedBooks = parsed.foldedName ? matchingBooks(parsed.foldedName) : [];
+  const chapterOnly = /^\d+(?::\d+)?$/.test(parsed.folded);
+
+  if (chapterOnly) {
+    const book = bookById(state.bookId);
+    const chapter = parsed.chapter || Number(parsed.folded.split(":")[0]);
+    if (chapter >= 1 && chapter <= book.chapters) {
+      results.push({
+        kind: parsed.verse ? "verse" : "chapter",
+        bookId: book.id,
+        chapter,
+        verse: parsed.verse,
+        label: parsed.verse ? `${bookName(book)} ${chapter}:${parsed.verse}` : `${bookName(book)} ${chapter}`
+      });
+    }
+    return results;
+  }
+
+  namedBooks.slice(0, 8).forEach((book) => {
+    results.push({
+      kind: "book",
+      bookId: book.id,
+      label: bookName(book)
+    });
+    if (parsed.chapter) {
+      const prefix = String(parsed.chapter);
+      for (let chapter = 1; chapter <= book.chapters; chapter += 1) {
+        if (!String(chapter).startsWith(prefix)) continue;
+        results.push({
+          kind: parsed.verse && chapter === parsed.chapter ? "verse" : "chapter",
+          bookId: book.id,
+          chapter,
+          verse: parsed.verse && chapter === parsed.chapter ? parsed.verse : null,
+          label: parsed.verse && chapter === parsed.chapter
+            ? `${bookName(book)} ${chapter}:${parsed.verse}`
+            : `${bookName(book)} ${chapter}`
+        });
+      }
+    } else if (!parsed.chapter && namedBooks.length === 1) {
+      const limit = Math.min(book.chapters, 8);
+      for (let chapter = 1; chapter <= limit; chapter += 1) {
+        results.push({
+          kind: "chapter",
+          bookId: book.id,
+          chapter,
+          label: `${bookName(book)} ${chapter}`
+        });
+      }
+    }
+  });
+  return results.slice(0, 16);
+}
+
+function liveResultsMarkup(raw) {
+  const results = liveResults(raw);
+  if (!String(raw || "").trim()) return "";
+  if (!results.length) return `<p class="live-empty">No hay un libro o capítulo con ese texto.</p>`;
+  return results.map((result) => `
+    <button type="button" class="live-result" data-live-kind="${esc(result.kind)}" data-live-book="${esc(result.bookId)}" data-live-chapter="${esc(result.chapter || "")}" data-live-verse="${esc(result.verse || "")}">
+      <strong>${esc(result.label)}</strong>
+      <small>${result.kind === "book" ? "Abrir libro" : result.kind === "verse" ? "Abrir versículo" : "Abrir capítulo"}</small>
+    </button>
+  `).join("");
+}
+
+function paintLiveResults() {
+  const box = document.getElementById("liveResults");
+  if (box) box.innerHTML = liveResultsMarkup(state.liveQuery);
+}
+
+function openLiveResult(button) {
+  const kind = button.getAttribute("data-live-kind");
+  const bookId = button.getAttribute("data-live-book");
+  const chapter = Number(button.getAttribute("data-live-chapter") || 0);
+  const verse = Number(button.getAttribute("data-live-verse") || 0);
+  state.bookId = bookId;
+  state.liveQuery = "";
+  if (kind === "book") {
+    state.query = "1";
+    state.chapter = 1;
+    state.view = "book";
+    state.passage = null;
+    state.compare = null;
+    render();
+    return;
+  }
+  state.chapter = chapter || 1;
+  if (kind === "verse" && verse) {
+    state.query = `${state.chapter}:${verse}`;
+    loadPassage(false);
+    return;
+  }
+  state.query = String(state.chapter);
+  loadPassage(true);
 }
 
 function parseQuery(raw, book) {
@@ -138,6 +267,11 @@ function searchBar() {
   return `
     <section class="card search-card" id="buscar">
       <h2>Buscar</h2>
+      <label class="live-search">
+        <span>Libro o capítulo</span>
+        <input id="liveSearch" value="${esc(state.liveQuery)}" placeholder="Génesis, Salmos 23, 1 Corintios 4" autocomplete="off">
+      </label>
+      <div class="live-results" id="liveResults">${liveResultsMarkup(state.liveQuery)}</div>
       <form id="searchForm">
         <div class="search-grid">
           <label>
@@ -307,6 +441,11 @@ function setLang(lang) {
 render();
 
 document.addEventListener("click", (event) => {
+  const liveBtn = event.target.closest("[data-live-kind]");
+  if (liveBtn) {
+    openLiveResult(liveBtn);
+    return;
+  }
   const lang = event.target.closest("[data-lang]");
   if (lang) {
     setLang(lang.getAttribute("data-lang"));
@@ -353,6 +492,12 @@ document.addEventListener("submit", (event) => {
 
 document.addEventListener("change", (event) => {
   if (event.target.id === "bookSelect" || event.target.id === "versionSelect") syncForm();
+});
+
+document.addEventListener("input", (event) => {
+  if (event.target.id !== "liveSearch") return;
+  state.liveQuery = event.target.value;
+  paintLiveResults();
 });
 
 const hash = location.hash.replace(/^#/, "");

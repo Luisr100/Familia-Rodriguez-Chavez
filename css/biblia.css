@@ -85,6 +85,53 @@
   margin-top: 16px;
 }
 
+.live-search {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.live-search span {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.live-results {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.live-results:empty {
+  display: none;
+}
+
+.live-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: inherit;
+  border-radius: 14px;
+}
+
+.live-result small,
+.live-empty {
+  color: var(--muted);
+}
+
+.live-empty {
+  margin: 0;
+}
+
 .search-grid {
   display: grid;
   grid-template-columns: 1.1fr 1.3fr 1fr auto;
