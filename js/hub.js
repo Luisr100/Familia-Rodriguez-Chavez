@@ -47,6 +47,7 @@ function paintVerse() {
   if (!text || !ref) return;
   text.textContent = verse.text;
   ref.textContent = `${verse.ref} · NTV`;
+  if (typeof fitCover === "function") fitCover();
 }
 
 function scheduleVerseRefresh() {
@@ -97,10 +98,26 @@ function paintPulse() {
   `;
 }
 
+function fitCover() {
+  const stage = document.querySelector(".stage");
+  const hero = document.querySelector(".hero");
+  if (!stage || !hero) return;
+  hero.style.transform = "none";
+  const style = getComputedStyle(stage);
+  const available = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  const needed = hero.getBoundingClientRect().height;
+  if (needed > available + 1 && available > 0) {
+    hero.style.transform = `scale(${Math.max(0.7, available / needed)})`;
+  }
+}
+
 paintPulse();
-window.addEventListener("storage", paintPulse);
-window.addEventListener("focus", paintPulse);
-window.addEventListener("fr-ledger", paintPulse);
+fitCover();
+window.addEventListener("storage", () => { paintPulse(); fitCover(); });
+window.addEventListener("focus", () => { paintPulse(); fitCover(); });
+window.addEventListener("fr-ledger", () => { paintPulse(); fitCover(); });
+window.addEventListener("resize", fitCover);
+if (document.fonts?.ready) document.fonts.ready.then(fitCover);
 
 if (location.hostname.endsWith("github.io") && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
