@@ -220,11 +220,35 @@ function paintLiveResults() {
   if (box) box.innerHTML = liveResultsMarkup(state.liveQuery);
 }
 
+function bestLiveResult(raw) {
+  const parsed = parseLiveQuery(raw);
+  const results = liveResults(raw);
+  if (!results.length) return null;
+  const exactIds = books()
+    .filter((book) => bookKeys(book).includes(parsed.foldedName))
+    .map((book) => book.id);
+  const pool = exactIds.length ? results.filter((result) => exactIds.includes(result.bookId)) : results;
+  if (parsed.verse) {
+    const verse = pool.find((result) => result.kind === "verse" && result.chapter === parsed.chapter && result.verse === parsed.verse);
+    if (verse) return verse;
+  }
+  if (parsed.chapter) {
+    const chapter = pool.find((result) => result.kind === "chapter" && result.chapter === parsed.chapter);
+    if (chapter) return chapter;
+  }
+  return pool.find((result) => result.kind === "book") || pool[0];
+}
+
+function liveField(source, key, attr) {
+  if (source && Object.prototype.hasOwnProperty.call(source, key)) return source[key];
+  return source?.getAttribute?.(attr);
+}
+
 function openLiveResult(button) {
-  const kind = button.getAttribute("data-live-kind");
-  const bookId = button.getAttribute("data-live-book");
-  const chapter = Number(button.getAttribute("data-live-chapter") || 0);
-  const verse = Number(button.getAttribute("data-live-verse") || 0);
+  const kind = liveField(button, "kind", "data-live-kind");
+  const bookId = liveField(button, "bookId", "data-live-book");
+  const chapter = Number(liveField(button, "chapter", "data-live-chapter") || 0);
+  const verse = Number(liveField(button, "verse", "data-live-verse") || 0);
   state.bookId = bookId;
   state.liveQuery = "";
   if (kind === "book") {
@@ -315,7 +339,7 @@ function searchBar() {
       <h2>Buscar</h2>
       <label class="live-search">
         <span>Libro o capítulo</span>
-        <input id="liveSearch" value="${esc(state.liveQuery)}" placeholder="Génesis, Salmos 23, 1 Corintios 4" autocomplete="off">
+        <input id="liveSearch" value="${esc(state.liveQuery)}" placeholder="Génesis, Salmos 23, Mateo 1:2" autocomplete="off">
       </label>
       <div class="live-results" id="liveResults">${liveResultsMarkup(state.liveQuery)}</div>
       <form id="searchForm">
@@ -674,7 +698,6 @@ function render() {
         <div class="brand" data-menu-slot>
           <div>
             <a href="index.html"><strong>Consultar Versiones Biblicas</strong></a>
-            <small>Texto de Bible Gateway</small>
           </div>
         </div>
       </header>
@@ -683,7 +706,6 @@ function render() {
           <p class="kicker">Portal personal</p>
           <h1>Consultar Biblia</h1>
           <div class="rule" aria-hidden="true"></div>
-          <p class="lede">El texto sale de Bible Gateway. Esta consulta no inventa versículos.</p>
         </section>
       ` : ""}
       ${langButtons()}
@@ -807,6 +829,13 @@ document.addEventListener("input", (event) => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeVersionMenu();
+  if (event.key === "Enter" && event.target.id === "liveSearch") {
+    event.preventDefault();
+    state.liveQuery = event.target.value;
+    const result = bestLiveResult(state.liveQuery);
+    if (result) openLiveResult(result);
+    else paintLiveResults();
+  }
 });
 
 if (location.hostname.endsWith("github.io") && "serviceWorker" in navigator) {
