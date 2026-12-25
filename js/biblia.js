@@ -421,6 +421,8 @@ function speakControls(text, languageId) {
       <button class="speak-btn" type="button" data-speak-text="${esc(text)}" data-speak-lang="${esc(languageId || "")}" aria-label="Leer versículo">
         <span aria-hidden="true">🔊</span> <span class="speak-label">Leer versículo</span>
       </button>
+      <button class="speak-pause" type="button" disabled aria-label="Pausar lectura">Pausar lectura</button>
+      <button class="speak-cancel" type="button" disabled aria-label="Cancelar lectura">Cancelar lectura</button>
       <audio class="speak-audio" hidden></audio>
     </div>
   `;
@@ -505,38 +507,107 @@ async function speakBlob(text, voiceId, languageId) {
   return speakWithFreeApi(text, voiceId, languageId);
 }
 
+let speakSession = 0;
+
+function setPauseButton(bar, paused) {
+  const pauseBtn = bar?.querySelector(".speak-pause");
+  if (!pauseBtn) return;
+  pauseBtn.disabled = false;
+  pauseBtn.textContent = paused ? "Reanudar lectura" : "Pausar lectura";
+  pauseBtn.setAttribute("aria-label", paused ? "Reanudar lectura" : "Pausar lectura");
+}
+
+function resetSpeakBar(bar) {
+  if (!bar) return;
+  const button = bar.querySelector(".speak-btn");
+  const pauseBtn = bar.querySelector(".speak-pause");
+  const cancelBtn = bar.querySelector(".speak-cancel");
+  const audio = bar.querySelector(".speak-audio");
+  const label = button?.querySelector(".speak-label");
+  if (audio) {
+    audio.onended = null;
+    audio.pause();
+    if (audio.src) URL.revokeObjectURL(audio.src);
+    audio.removeAttribute("src");
+    audio.load();
+  }
+  if (button) {
+    button.disabled = false;
+    button.classList.remove("is-speaking");
+  }
+  if (label) label.textContent = "Leer versículo";
+  if (pauseBtn) {
+    pauseBtn.disabled = true;
+    pauseBtn.textContent = "Pausar lectura";
+    pauseBtn.setAttribute("aria-label", "Pausar lectura");
+  }
+  if (cancelBtn) cancelBtn.disabled = true;
+}
+
+function stopAllSpeech() {
+  speakSession += 1;
+  document.querySelectorAll(".speak-bar").forEach(resetSpeakBar);
+}
+
+function pauseOrResumeSpeech(button) {
+  const bar = button.closest(".speak-bar");
+  const audio = bar?.querySelector(".speak-audio");
+  const speakBtn = bar?.querySelector(".speak-btn");
+  const label = speakBtn?.querySelector(".speak-label");
+  if (!audio || !audio.src) return;
+  if (audio.paused) {
+    audio.play();
+    setPauseButton(bar, false);
+    if (label) label.textContent = "Leyendo…";
+    speakBtn?.classList.add("is-speaking");
+    return;
+  }
+  audio.pause();
+  setPauseButton(bar, true);
+  if (label) label.textContent = "En pausa";
+  speakBtn?.classList.remove("is-speaking");
+}
+
 async function speakVerse(button) {
   const text = button.getAttribute("data-speak-text") || "";
   const language = button.getAttribute("data-speak-lang") || "";
   const bar = button.closest(".speak-bar");
   const select = bar?.querySelector(".voiceSelect");
   const audio = bar?.querySelector(".speak-audio");
+  const pauseBtn = bar?.querySelector(".speak-pause");
+  const cancelBtn = bar?.querySelector(".speak-cancel");
   if (select) state.voice = select.value;
   if (!text || !audio) return;
+  stopAllSpeech();
+  const session = speakSession;
   const label = button.querySelector(".speak-label");
   button.disabled = true;
   button.classList.add("is-speaking");
   if (label) label.textContent = "Leyendo…";
+  if (cancelBtn) cancelBtn.disabled = false;
   state.status = "Preparando la voz…";
   const status = document.querySelector(".status");
   if (status) status.textContent = state.status;
   try {
     const blob = await speakBlob(text, state.voice, language);
+    if (session !== speakSession) return;
     audio.src = URL.createObjectURL(blob);
     await audio.play();
+    if (session !== speakSession) return;
     state.status = "";
     if (status) status.textContent = "";
+    if (pauseBtn) setPauseButton(bar, false);
     audio.onended = () => {
-      button.classList.remove("is-speaking");
-      if (label) label.textContent = "Leer versículo";
+      if (session !== speakSession) return;
+      resetSpeakBar(bar);
     };
   } catch (error) {
-    button.classList.remove("is-speaking");
-    if (label) label.textContent = "Leer versículo";
+    if (session !== speakSession) return;
+    resetSpeakBar(bar);
     state.status = error.message || "No se pudo leer el versículo.";
     if (status) status.textContent = state.status;
   } finally {
-    button.disabled = false;
+    if (session === speakSession) button.disabled = false;
   }
 }
 
@@ -695,6 +766,16 @@ document.addEventListener("click", (event) => {
   const speakBtn = event.target.closest(".speak-btn");
   if (speakBtn) {
     speakVerse(speakBtn);
+    return;
+  }
+  const pauseBtn = event.target.closest(".speak-pause");
+  if (pauseBtn) {
+    pauseOrResumeSpeech(pauseBtn);
+    return;
+  }
+  const cancelBtn = event.target.closest(".speak-cancel");
+  if (cancelBtn) {
+    stopAllSpeech();
     return;
   }
   if (event.target.closest("#fullChapterBtn")) {
