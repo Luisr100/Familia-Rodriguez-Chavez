@@ -249,9 +249,9 @@ async function loadPassage(fullChapter) {
 function langButtons() {
   return `
     <div class="lang-switch" role="group" aria-label="Idioma">
-      <button type="button" data-lang="en" class="${state.lang === "en" ? "is-on" : ""}">English</button>
-      <button type="button" data-lang="es" class="${state.lang === "es" ? "is-on" : ""}">Spanish</button>
-      <button type="button" data-lang="all" class="${state.lang === "all" ? "is-on" : ""}">All languages</button>
+      <button type="button" data-lang="es" class="${state.lang === "es" ? "is-on" : ""}">Español</button>
+      <button type="button" data-lang="en" class="${state.lang === "en" ? "is-on" : ""}">Ingles</button>
+      <button type="button" data-lang="all" class="${state.lang === "all" ? "is-on" : ""}">Todos los idiomas</button>
     </div>
   `;
 }
