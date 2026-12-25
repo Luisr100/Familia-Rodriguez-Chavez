@@ -7,6 +7,7 @@ preview can show sourced verse text. It never invents wording.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import html as htmllib
 import json
@@ -30,6 +31,15 @@ HOST = "127.0.0.1"
 PORT = int(os.environ.get("PREVIEW_PORT", "8765"))
 FETCH_LOCK = threading.Semaphore(6)
 CATALOG = None
+SPEAK_VOICES = {
+    "f1": {"id": "f1", "name": "Elena", "gender": "female", "label": "Elena · anunciadora", "es": "es-MX-DaliaNeural", "en": "en-US-AriaNeural"},
+    "f2": {"id": "f2", "name": "Paloma", "gender": "female", "label": "Paloma · anunciadora", "es": "es-US-PalomaNeural", "en": "en-US-JennyNeural"},
+    "f3": {"id": "f3", "name": "Elvira", "gender": "female", "label": "Elvira · anunciadora", "es": "es-ES-ElviraNeural", "en": "en-US-EmmaNeural"},
+    "m1": {"id": "m1", "name": "Jorge", "gender": "male", "label": "Jorge · anunciador", "es": "es-MX-JorgeNeural", "en": "en-US-GuyNeural"},
+    "m2": {"id": "m2", "name": "Alonso", "gender": "male", "label": "Alonso · anunciador", "es": "es-US-AlonsoNeural", "en": "en-US-AndrewNeural"},
+    "m3": {"id": "m3", "name": "Alvaro", "gender": "male", "label": "Alvaro · anunciador", "es": "es-ES-AlvaroNeural", "en": "en-US-ChristopherNeural"},
+}
+EDGE_VOICES = None
 
 
 def load_catalog():
@@ -281,6 +291,63 @@ def get_passage(search: str, version: str) -> dict:
     return payload
 
 
+def speak_lang(language_id: str) -> str:
+    value = (language_id or "").upper()
+    if value in {"EN", "ENG"}:
+        return "en"
+    if value in {"ES", "SPA"}:
+        return "es"
+    return value.lower()
+
+
+def neural_voice(voice_id: str, language_id: str) -> str:
+    chosen = SPEAK_VOICES.get(voice_id)
+    if not chosen:
+        raise ValueError("Esa voz no está disponible.")
+    lang = speak_lang(language_id)
+    if lang in {"es", "en"}:
+        return chosen[lang]
+    voices = edge_voice_catalog()
+    gender = "Female" if chosen["gender"] == "female" else "Male"
+    for voice in voices:
+        locale = voice.get("Locale", "")
+        if locale.lower().startswith(lang) and voice.get("Gender") == gender:
+            return voice["ShortName"]
+    return chosen["es"]
+
+
+def edge_voice_catalog():
+    global EDGE_VOICES
+    if EDGE_VOICES is not None:
+        return EDGE_VOICES
+    import edge_tts
+    EDGE_VOICES = asyncio.run(edge_tts.list_voices())
+    return EDGE_VOICES
+
+
+def synthesize_speech(text: str, voice_id: str, language_id: str) -> bytes:
+    import edge_tts
+    clean = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not clean:
+        raise ValueError("No hay texto de versículo para leer.")
+    if len(clean) > 4000:
+        clean = clean[:4000]
+    neural = neural_voice(voice_id, language_id)
+
+    async def run():
+        communicate = edge_tts.Communicate(clean, neural)
+        chunks = []
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                chunks.append(chunk["data"])
+        return b"".join(chunks)
+
+    audio = asyncio.run(run())
+    if not audio:
+        raise RuntimeError("No se pudo generar el audio.")
+    return audio
+
+
 def versions_for_scope(scope: str):
     catalog = load_catalog()
     if scope == "en":
@@ -355,6 +422,15 @@ class PreviewHandler(SimpleHTTPRequestHandler):
                 "results": results,
             })
             return
+        if parsed.path == "/api/voices":
+            self.send_json({
+                "ok": True,
+                "voices": [
+                    {"id": voice["id"], "name": voice["name"], "gender": voice["gender"], "label": voice["label"]}
+                    for voice in SPEAK_VOICES.values()
+                ],
+            })
+            return
         if parsed.path == "/api/catalog":
             catalog = load_catalog()
             self.send_json({
@@ -367,6 +443,26 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             })
             return
         super().do_GET()
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path != "/api/speak":
+            self.send_json({"ok": False, "error": "Ruta no encontrada."}, 404)
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+            audio = synthesize_speech(payload.get("text"), payload.get("voice"), payload.get("language"))
+        except Exception as exc:
+            self.send_json({"ok": False, "error": str(exc)}, 400)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/mpeg")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(audio)))
+        self.end_headers()
+        self.wfile.write(audio)
 
 
 def main():

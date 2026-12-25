@@ -10,6 +10,8 @@ const state = {
   query: "4:10",
   chapter: 4,
   liveQuery: "",
+  voice: "f1",
+  speaking: false,
   passage: null,
   compare: null,
   status: "",
@@ -336,6 +338,91 @@ function chapterPicker() {
   `;
 }
 
+const SPEAK_VOICES = [
+  { id: "f1", label: "Elena · anunciadora", gender: "female" },
+  { id: "f2", label: "Paloma · anunciadora", gender: "female" },
+  { id: "f3", label: "Elvira · anunciadora", gender: "female" },
+  { id: "m1", label: "Jorge · anunciador", gender: "male" },
+  { id: "m2", label: "Alonso · anunciador", gender: "male" },
+  { id: "m3", label: "Alvaro · anunciador", gender: "male" }
+];
+
+function verseSpeechText(blocks) {
+  return (blocks || [])
+    .filter((block) => block.type === "verse")
+    .map((block) => block.text)
+    .join(" ")
+    .trim();
+}
+
+function speakControls(text, languageId) {
+  if (!text) return "";
+  return `
+    <div class="speak-bar">
+      <label>
+        <span>Voz</span>
+        <select class="voiceSelect" data-speak-lang="${esc(languageId || "")}">
+          <optgroup label="Voces femeninas">
+            ${SPEAK_VOICES.filter((voice) => voice.gender === "female").map((voice) => `
+              <option value="${esc(voice.id)}" ${voice.id === state.voice ? "selected" : ""}>${esc(voice.label)}</option>
+            `).join("")}
+          </optgroup>
+          <optgroup label="Voces masculinas">
+            ${SPEAK_VOICES.filter((voice) => voice.gender === "male").map((voice) => `
+              <option value="${esc(voice.id)}" ${voice.id === state.voice ? "selected" : ""}>${esc(voice.label)}</option>
+            `).join("")}
+          </optgroup>
+        </select>
+      </label>
+      <button class="speak-btn" type="button" data-speak-text="${esc(text)}" data-speak-lang="${esc(languageId || "")}" aria-label="Leer versículo">
+        <span aria-hidden="true">🔊</span> <span class="speak-label">Leer versículo</span>
+      </button>
+      <audio class="speak-audio" hidden></audio>
+    </div>
+  `;
+}
+
+async function speakVerse(button) {
+  const text = button.getAttribute("data-speak-text") || "";
+  const language = button.getAttribute("data-speak-lang") || "";
+  const bar = button.closest(".speak-bar");
+  const select = bar?.querySelector(".voiceSelect");
+  const audio = bar?.querySelector(".speak-audio");
+  if (select) state.voice = select.value;
+  if (!text || !audio) return;
+  const label = button.querySelector(".speak-label");
+  button.disabled = true;
+  button.classList.add("is-speaking");
+  if (label) label.textContent = "Leyendo…";
+  state.status = "Preparando la voz…";
+  const status = document.querySelector(".status");
+  if (status) status.textContent = state.status;
+  try {
+    const response = await fetch("/api/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice: state.voice, language })
+    });
+    if (!response.ok) throw new Error("No se pudo leer el versículo.");
+    const blob = await response.blob();
+    audio.src = URL.createObjectURL(blob);
+    await audio.play();
+    state.status = "";
+    if (status) status.textContent = "";
+    audio.onended = () => {
+      button.classList.remove("is-speaking");
+      if (label) label.textContent = "Leer versículo";
+    };
+  } catch (error) {
+    button.classList.remove("is-speaking");
+    if (label) label.textContent = "Leer versículo";
+    state.status = error.message || "No se pudo leer el versículo.";
+    if (status) status.textContent = state.status;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderBlocks(passage) {
   return passage.blocks.map((block) => {
     if (block.type === "heading") return `<h3>${esc(block.text)}</h3>`;
@@ -363,7 +450,7 @@ function passageView() {
               <article class="compare-item ${row.rtl ? "rtl" : ""}">
                 <strong>${esc(row.versionName || row.version)}</strong>
                 ${row.ok
-                  ? row.blocks.filter((block) => block.type === "verse").map((block) => `<p class="verse-block"><sup class="verse-num">${esc(block.num)}</sup>${esc(block.text)}</p>`).join("")
+                  ? `${row.blocks.filter((block) => block.type === "verse").map((block) => `<p class="verse-block"><sup class="verse-num">${esc(block.num)}</sup>${esc(block.text)}</p>`).join("")}${speakControls(verseSpeechText(row.blocks), row.languageId)}`
                   : `<p class="missing">${esc(row.error || "Bible Gateway no muestra el texto de esta versión para este pasaje.")}</p>`}
               </article>
             `).join("")}
@@ -381,7 +468,7 @@ function passageView() {
       <h2>${esc(passage.reference || state.query)}</h2>
       <p class="passage-meta">${esc(passage.translation || passage.versionName || passage.version)}</p>
       ${passage.ok
-        ? renderBlocks(passage)
+        ? `${renderBlocks(passage)}${speakControls(verseSpeechText(passage.blocks), passage.languageId)}`
         : `<p class="missing">${esc(passage.error || "Bible Gateway no muestra el texto de esta versión para este pasaje.")}</p>`}
       ${passage.ok && passage.copyright ? `<p class="passage-copy">${esc(passage.copyright)}</p>` : ""}
       <div class="passage-actions search-actions">
@@ -474,6 +561,11 @@ document.addEventListener("click", (event) => {
     render();
     return;
   }
+  const speakBtn = event.target.closest(".speak-btn");
+  if (speakBtn) {
+    speakVerse(speakBtn);
+    return;
+  }
   if (event.target.closest("#fullChapterBtn")) {
     syncForm();
     const parsed = parseQuery(state.query, bookById(state.bookId));
@@ -492,6 +584,7 @@ document.addEventListener("submit", (event) => {
 
 document.addEventListener("change", (event) => {
   if (event.target.id === "bookSelect" || event.target.id === "versionSelect") syncForm();
+  if (event.target.classList.contains("voiceSelect")) state.voice = event.target.value;
 });
 
 document.addEventListener("input", (event) => {

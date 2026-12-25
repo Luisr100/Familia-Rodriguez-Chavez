@@ -260,6 +260,45 @@
   margin: 8px 0 0;
 }
 
+.speak-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+
+.speak-bar label {
+  display: grid;
+  gap: 6px;
+  min-width: min(280px, 100%);
+}
+
+.speak-bar span {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.speak-btn {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: inherit;
+  border-radius: 14px;
+  padding: 0 16px;
+}
+
+.speak-btn:disabled {
+  opacity: 0.55;
+}
+
+.speak-btn.is-speaking {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
 .rtl {
   direction: rtl;
   text-align: right;
