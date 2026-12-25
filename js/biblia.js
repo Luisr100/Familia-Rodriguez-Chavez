@@ -54,6 +54,56 @@ function versionsForLang() {
   })));
 }
 
+function languageGroupLabel(lang) {
+  return String(lang.header || lang.name || "").replace(/\s*\([^)]+\)\s*$/, "");
+}
+
+function versionField() {
+  if (state.lang !== "all") {
+    const versionOptions = versionsForLang().map((version) => `
+      <option value="${esc(version.id)}" ${version.id === state.version ? "selected" : ""}>${esc(version.name)}</option>
+    `).join("");
+    return `<select id="versionSelect">${versionOptions}</select>`;
+  }
+  const current = versionMeta(state.version);
+  const hiddenOptions = versionsForLang().map((version) => `
+    <option value="${esc(version.id)}" ${version.id === state.version ? "selected" : ""}>${esc(version.name)}</option>
+  `).join("");
+  const groups = catalog.languages.map((lang) => `
+    <p class="version-group">${esc(languageGroupLabel(lang))}</p>
+    ${lang.versions.map((version) => `
+      <button type="button" class="version-option${version.id === state.version ? " is-on" : ""}" role="option" data-version="${esc(version.id)}" aria-selected="${version.id === state.version ? "true" : "false"}">${esc(version.name)}</button>
+    `).join("")}
+  `).join("");
+  return `
+    <div class="version-picker" id="versionPicker">
+      <button type="button" class="version-picker-btn" id="versionPickerBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="versionMenu">${esc(current.name)}</button>
+      <div class="version-menu" id="versionMenu" hidden role="listbox">${groups}</div>
+      <select id="versionSelect" hidden>${hiddenOptions}</select>
+    </div>
+  `;
+}
+
+function closeVersionMenu() {
+  const menu = document.getElementById("versionMenu");
+  const button = document.getElementById("versionPickerBtn");
+  if (menu) menu.hidden = true;
+  if (button) button.setAttribute("aria-expanded", "false");
+}
+
+function toggleVersionMenu() {
+  const menu = document.getElementById("versionMenu");
+  const button = document.getElementById("versionPickerBtn");
+  if (!menu || !button) return;
+  const open = menu.hidden;
+  menu.hidden = !open;
+  button.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) {
+    const selected = menu.querySelector(".version-option.is-on");
+    if (selected) selected.scrollIntoView({ block: "nearest" });
+  }
+}
+
 function versionMeta(id) {
   for (const lang of catalog.languages) {
     const found = lang.versions.find((version) => version.id === id);
@@ -257,10 +307,6 @@ function langButtons() {
 }
 
 function searchBar() {
-  const versionOptions = versionsForLang().map((version) => {
-    const label = version.language ? `${version.language} · ${version.name}` : version.name;
-    return `<option value="${esc(version.id)}" ${version.id === state.version ? "selected" : ""}>${esc(label)}</option>`;
-  }).join("");
   const bookOptions = books().map((book) => `
     <option value="${esc(book.id)}" ${book.id === state.bookId ? "selected" : ""}>${esc(bookName(book))}</option>
   `).join("");
@@ -280,7 +326,7 @@ function searchBar() {
           </label>
           <label>
             <span>Versión</span>
-            <select id="versionSelect">${versionOptions}</select>
+            ${versionField()}
           </label>
           <label>
             <span>Versículo</span>
@@ -599,6 +645,20 @@ function setLang(lang) {
 render();
 
 document.addEventListener("click", (event) => {
+  const pickerBtn = event.target.closest("#versionPickerBtn");
+  if (pickerBtn) {
+    toggleVersionMenu();
+    return;
+  }
+  const versionBtn = event.target.closest("[data-version]");
+  if (versionBtn) {
+    state.version = versionBtn.getAttribute("data-version");
+    const versionSelect = document.getElementById("versionSelect");
+    if (versionSelect) versionSelect.value = state.version;
+    render();
+    return;
+  }
+  if (!event.target.closest("#versionPicker")) closeVersionMenu();
   const liveBtn = event.target.closest("[data-live-kind]");
   if (liveBtn) {
     openLiveResult(liveBtn);
@@ -662,6 +722,10 @@ document.addEventListener("input", (event) => {
   if (event.target.id !== "liveSearch") return;
   state.liveQuery = event.target.value;
   paintLiveResults();
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeVersionMenu();
 });
 
 if (location.hostname.endsWith("github.io") && "serviceWorker" in navigator) {
