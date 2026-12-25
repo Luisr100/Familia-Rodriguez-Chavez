@@ -218,12 +218,6 @@ function currentSearch(fullChapter) {
   return parsed.search;
 }
 
-async function fetchJson(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("No se pudo leer el preview.");
-  return response.json();
-}
-
 async function loadPassage(fullChapter) {
   state.loading = true;
   state.status = "Leyendo Bible Gateway…";
@@ -232,10 +226,14 @@ async function loadPassage(fullChapter) {
   const search = currentSearch(fullChapter);
   try {
     if (state.lang === "all") {
-      state.compare = await fetchJson(`/api/compare?search=${encodeURIComponent(search)}&scope=all`);
+      state.compare = await window.BIBLIA_GATEWAY.getCompare(search, (done, total) => {
+        state.status = `Leyendo Bible Gateway… ${done}/${total}`;
+        const status = document.querySelector(".status");
+        if (status) status.textContent = state.status;
+      });
       state.passage = null;
     } else {
-      state.passage = await fetchJson(`/api/passage?search=${encodeURIComponent(search)}&version=${encodeURIComponent(state.version)}`);
+      state.passage = await window.BIBLIA_GATEWAY.getPassage(search, state.version);
       state.compare = null;
     }
     state.view = "passage";
@@ -382,6 +380,85 @@ function speakControls(text, languageId) {
   `;
 }
 
+const NEURAL_VOICES = {
+  f1: { es: "es-MX-DaliaNeural", en: "en-US-AriaNeural", name: "Dalia" },
+  f2: { es: "es-US-PalomaNeural", en: "en-US-JennyNeural", name: "Paloma" },
+  f3: { es: "es-ES-ElviraNeural", en: "en-US-EmmaNeural", name: "Elvira" },
+  m1: { es: "es-MX-JorgeNeural", en: "en-US-GuyNeural", name: "Jorge" },
+  m2: { es: "es-US-AlonsoNeural", en: "en-US-AndrewNeural", name: "Alonso" },
+  m3: { es: "es-ES-AlvaroNeural", en: "en-US-ChristopherNeural", name: "Alvaro" }
+};
+
+let freeApiVoices = null;
+
+function speakLang(languageId) {
+  const value = String(languageId || "").toUpperCase();
+  if (value === "EN" || value === "ENG") return "en";
+  if (value === "ES" || value === "SPA") return "es";
+  return "es";
+}
+
+function splitSpeech(text) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= 600) return [clean];
+  const parts = [];
+  let rest = clean;
+  while (rest.length > 600) {
+    let cut = rest.lastIndexOf(" ", 600);
+    if (cut < 200) cut = 600;
+    parts.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+
+async function loadFreeApiVoices() {
+  if (freeApiVoices) return freeApiVoices;
+  const response = await fetch("https://freeapi.pro/api/voices");
+  if (!response.ok) throw new Error("No se pudo leer el versículo.");
+  const payload = await response.json();
+  freeApiVoices = payload.voices || [];
+  return freeApiVoices;
+}
+
+async function speakWithFreeApi(text, voiceId, languageId) {
+  const chosen = NEURAL_VOICES[voiceId] || NEURAL_VOICES.f1;
+  const lang = speakLang(languageId);
+  const edgeVoice = chosen[lang] || chosen.es;
+  const voices = await loadFreeApiVoices();
+  const match = voices.find((voice) => voice.edgeVoice === edgeVoice && voice.name === chosen.name)
+    || voices.find((voice) => voice.edgeVoice === edgeVoice)
+    || voices.find((voice) => voice.edgeVoice === chosen.es);
+  if (!match) throw new Error("No se pudo leer el versículo.");
+  const blobs = [];
+  for (const chunk of splitSpeech(text)) {
+    const response = await fetch("https://freeapi.pro/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice: match.id, text: chunk })
+    });
+    if (!response.ok) throw new Error("No se pudo leer el versículo.");
+    blobs.push(await response.blob());
+  }
+  return new Blob(blobs, { type: "audio/mpeg" });
+}
+
+async function speakBlob(text, voiceId, languageId) {
+  try {
+    const response = await fetch("/api/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice: voiceId, language: languageId })
+    });
+    const type = response.headers.get("Content-Type") || "";
+    if (response.ok && type.includes("audio")) return response.blob();
+  } catch (error) {
+    // GitHub Pages has no local preview API.
+  }
+  return speakWithFreeApi(text, voiceId, languageId);
+}
+
 async function speakVerse(button) {
   const text = button.getAttribute("data-speak-text") || "";
   const language = button.getAttribute("data-speak-lang") || "";
@@ -398,13 +475,7 @@ async function speakVerse(button) {
   const status = document.querySelector(".status");
   if (status) status.textContent = state.status;
   try {
-    const response = await fetch("/api/speak", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, voice: state.voice, language })
-    });
-    if (!response.ok) throw new Error("No se pudo leer el versículo.");
-    const blob = await response.blob();
+    const blob = await speakBlob(text, state.voice, language);
     audio.src = URL.createObjectURL(blob);
     await audio.play();
     state.status = "";
@@ -486,7 +557,7 @@ function render() {
         <div class="brand" data-menu-slot>
           <div>
             <a href="index.html"><strong>Consultar Versiones Biblicas</strong></a>
-            <small>Vista previa · no está en el sitio publicado</small>
+            <small>Texto de Bible Gateway</small>
           </div>
         </div>
       </header>
@@ -495,7 +566,7 @@ function render() {
           <p class="kicker">Portal personal</p>
           <h1>Consultar Biblia</h1>
           <div class="rule" aria-hidden="true"></div>
-          <p class="lede">El texto sale de Bible Gateway. Esta vista previa no inventa versículos.</p>
+          <p class="lede">El texto sale de Bible Gateway. Esta consulta no inventa versículos.</p>
         </section>
       ` : ""}
       ${langButtons()}
@@ -592,6 +663,10 @@ document.addEventListener("input", (event) => {
   state.liveQuery = event.target.value;
   paintLiveResults();
 });
+
+if (location.hostname.endsWith("github.io") && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
 
 const hash = location.hash.replace(/^#/, "");
 if (hash === "buscar" || hash === "indice" || hash === "portada") {

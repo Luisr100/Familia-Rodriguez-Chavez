@@ -1,4 +1,4 @@
-const CACHE = "familia-rodriguez-v26-preview";
+const CACHE = "familia-rodriguez-v27";
 const SHELL = [
   "./",
   "./index.html",
@@ -17,6 +17,7 @@ const SHELL = [
   "./js/menu.js",
   "./js/biblia.js",
   "./js/biblia-catalog.js",
+  "./js/biblia-gateway.js",
   "./js/gastos.js",
   "./js/comparacion.js",
   "./js/lista.js",
