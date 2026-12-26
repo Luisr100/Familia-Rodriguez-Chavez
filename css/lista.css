@@ -1,3 +1,7 @@
+.setup form + .note {
+  margin: 22px 0 16px;
+}
+
 .lista-actions {
   display: flex;
   flex-wrap: wrap;
