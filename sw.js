@@ -1,4 +1,4 @@
-const CACHE = "familia-rodriguez-v37";
+const CACHE = "familia-rodriguez-v38";
 const SHELL = [
   "./",
   "./index.html",
@@ -6,12 +6,14 @@ const SHELL = [
   "./comparacion.html",
   "./lista.html",
   "./biblia.html",
+  "./metas.html",
   "./css/hub.css",
   "./css/menu.css",
   "./css/gastos.css",
   "./css/comparacion.css",
   "./css/lista.css",
   "./css/biblia.css",
+  "./css/metas.css",
   "./js/hub.js",
   "./js/hub-live.js",
   "./js/menu.js",
@@ -27,6 +29,7 @@ const SHELL = [
   "./js/relay.js",
   "./js/ocr.js",
   "./js/analysis.js",
+  "./js/metas.js",
   "./manifest.webmanifest"
 ];
 
