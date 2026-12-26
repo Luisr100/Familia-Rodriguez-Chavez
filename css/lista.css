@@ -40,7 +40,7 @@
 
 .check-item {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto auto 1fr auto;
   gap: 12px;
   align-items: center;
   background: var(--card);
@@ -62,6 +62,13 @@
   width: 22px;
   height: 22px;
   accent-color: var(--gold);
+}
+
+.item-num {
+  min-width: 28px;
+  color: var(--gold);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .item-name {
@@ -134,7 +141,7 @@
 
 .standard-item {
   display: grid;
-  grid-template-columns: auto 1fr minmax(120px, 160px) auto;
+  grid-template-columns: auto auto 1fr auto;
   gap: 10px;
   align-items: center;
   background: var(--card);
@@ -147,16 +154,9 @@
   grid-template-columns: 1fr;
 }
 
-.standard-edit,
-.lot-edit {
+.standard-edit {
   display: grid;
   gap: 8px;
-}
-
-.lot-edit {
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  flex: 1;
 }
 
 .standard-actions {
@@ -166,41 +166,10 @@
 }
 
 .standard-actions .primary,
-.standard-actions .ghost,
-.lot-edit .primary,
-.lot-edit .ghost {
+.standard-actions .ghost {
   min-height: 44px;
   border-radius: 14px;
   padding: 8px 12px;
-}
-
-.lot-stack {
-  display: grid;
-  gap: 16px;
-}
-
-.lot-block {
-  display: grid;
-  gap: 10px;
-}
-
-.lot-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.lot-title {
-  margin: 0;
-  flex: 1;
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 20px;
-  font-weight: 560;
-}
-
-.lot-empty {
-  margin: 0;
 }
 
 .order-btns {
@@ -216,32 +185,9 @@
   border: 1px solid var(--line);
 }
 
-.lot-pick select {
-  width: 100%;
-  min-height: 44px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: #101218;
-  padding: 8px 10px;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 @media (max-width: 640px) {
   .add-row { grid-template-columns: 1fr; }
   .counts { grid-template-columns: 1fr; }
-  .standard-item { grid-template-columns: auto 1fr; }
-  .standard-item .lot-pick,
+  .standard-item { grid-template-columns: auto auto 1fr; }
   .standard-item .standard-actions { grid-column: 1 / -1; }
-  .lot-edit { grid-template-columns: 1fr; }
 }
