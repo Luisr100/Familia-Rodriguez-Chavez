@@ -35,6 +35,13 @@ const PORTALS = [
     title: "Consultar Versiones Biblicas",
     detail: "Consulta un libro, un versículo o un capítulo en las versiones de Bible Gateway.",
     action: "Consultar la Biblia →"
+  },
+  {
+    href: "metas.html",
+    mark: "Metas",
+    title: "Planificación de metas anual",
+    detail: "Metas y tareas de Sonia y de Luis, con fecha, responsable y estatus.",
+    action: "Abrir las metas →"
   }
 ];
 
@@ -61,7 +68,7 @@ function mountMenu() {
     </div>
     ${PORTALS.map((portal) => `
       <a class="portal${portal.href === here ? " is-here" : ""}" href="${portal.href}">
-        <span class="portal-mark${portal.mark === "Inicio" || portal.mark === "Biblia" ? " is-word" : ""}" aria-hidden="true">${portal.mark}</span>
+        <span class="portal-mark${portal.mark === "Inicio" || portal.mark === "Biblia" || portal.mark === "Metas" ? " is-word" : ""}" aria-hidden="true">${portal.mark}</span>
         <span>
           <strong>${portal.title}</strong>
           <small>${portal.detail}</small>
