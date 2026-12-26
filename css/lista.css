@@ -40,7 +40,7 @@
 
 .check-item {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   gap: 12px;
   align-items: center;
   background: var(--card);
@@ -58,10 +58,34 @@
   color: var(--muted);
 }
 
-.check-item input {
+.check-item input[type="checkbox"] {
   width: 22px;
   height: 22px;
   accent-color: var(--gold);
+}
+
+.qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.qty-btn {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+
+.check-item .qty input {
+  width: 48px;
+  min-height: 40px;
+  padding: 6px 4px;
+  text-align: center;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .item-num {
@@ -72,7 +96,9 @@
 }
 
 .item-name {
+  min-width: 0;
   font-weight: 560;
+  overflow-wrap: anywhere;
 }
 
 .item-meta {
@@ -190,4 +216,16 @@
   .counts { grid-template-columns: 1fr; }
   .standard-item { grid-template-columns: auto auto 1fr; }
   .standard-item .standard-actions { grid-column: 1 / -1; }
+  .check-item {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 8px 10px;
+  }
+  .check-item .qty {
+    grid-column: 3;
+  }
+  .check-item [data-remove] {
+    grid-column: 4;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
 }
