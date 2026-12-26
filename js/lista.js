@@ -34,7 +34,9 @@ const state = {
   standardOpen: false,
   standardEditId: "",
   standardDraft: "",
-  standardAdd: ""
+  standardAdd: "",
+  qtyEditId: "",
+  qtyDraft: ""
 };
 
 function defaultStandard() {
@@ -126,6 +128,21 @@ function orderedShopping(list = state.list) {
   return activeItems(list).slice().sort((a, b) => shoppingOrder(a, list) - shoppingOrder(b, list) || String(a.id).localeCompare(String(b.id)));
 }
 
+function itemQty(item) {
+  const qty = Math.floor(Number(item?.qty));
+  if (!Number.isFinite(qty) || qty < 1) return 1;
+  return Math.min(999, qty);
+}
+
+function parseQty(value) {
+  const clean = String(value ?? "").trim();
+  if (!clean) return null;
+  if (!/^\d+$/.test(clean)) return null;
+  const qty = Number(clean);
+  if (!Number.isFinite(qty) || qty < 1) return null;
+  return Math.min(999, qty);
+}
+
 function mergeById(localItems, remoteItems) {
   const byId = new Map();
   for (const item of [...(localItems || []), ...(remoteItems || [])]) {
@@ -211,6 +228,7 @@ function ensureLayout(list) {
   });
   list.items.forEach((item, index) => {
     if (item.order == null) item.order = index;
+    item.qty = itemQty(item);
   });
   flattenLots(list);
   rewriteOrder(orderedStandard(list));
@@ -251,6 +269,10 @@ function applyRemote(remote) {
   if (state.standardEditId && !activeStandard().some((item) => item.id === state.standardEditId)) {
     state.standardEditId = "";
     state.standardDraft = "";
+  }
+  if (state.qtyEditId && !activeItems().some((item) => item.id === state.qtyEditId)) {
+    state.qtyEditId = "";
+    state.qtyDraft = "";
   }
   render();
 }
@@ -295,6 +317,7 @@ function addItem(name) {
     id: uid(),
     name: clean.slice(0, 80),
     order: match ? Number(match.order || 0) : nextOrder(activeItems()),
+    qty: 1,
     checked: false,
     checkedBy: "",
     deleted: false,
@@ -420,6 +443,108 @@ function orderButtons(id, index, total) {
 
 function numberMarkup(index) {
   return `<span class="item-num" aria-hidden="true">${index + 1}</span>`;
+}
+
+function qtyMarkup(item) {
+  const qty = state.qtyEditId === item.id ? state.qtyDraft : String(itemQty(item));
+  return `
+    <div class="qty">
+      <button type="button" class="ghost qty-btn" data-qty-up="${esc(item.id)}" aria-label="Subir cantidad de ${esc(item.name)}">↑</button>
+      <input data-qty="${esc(item.id)}" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${esc(qty)}" aria-label="Cantidad de ${esc(item.name)}">
+      <button type="button" class="ghost qty-btn" data-qty-down="${esc(item.id)}" ${itemQty(item) <= 1 ? "disabled" : ""} aria-label="Bajar cantidad de ${esc(item.name)}">↓</button>
+    </div>
+  `;
+}
+
+function setItemQty(id, qty) {
+  const item = state.list.items.find((entry) => entry.id === id && !entry.deleted);
+  if (!item) return false;
+  const next = itemQty({ qty });
+  if (itemQty(item) === next && item.qty === next) return false;
+  item.qty = next;
+  item.updatedAt = Date.now();
+  touch();
+  return true;
+}
+
+function commitQty(id, raw) {
+  const parsed = parseQty(raw);
+  const next = parsed == null ? 1 : parsed;
+  setItemQty(id, next);
+  if (state.qtyEditId === id) {
+    state.qtyEditId = "";
+    state.qtyDraft = "";
+  }
+}
+
+function bindQty() {
+  app.querySelectorAll("[data-qty]").forEach((input) => {
+    input.addEventListener("focus", () => {
+      state.qtyEditId = input.dataset.qty;
+      state.qtyDraft = input.value;
+      input.select();
+    });
+    input.addEventListener("input", () => {
+      const digits = input.value.replace(/\D/g, "").slice(0, 3);
+      input.value = digits;
+      state.qtyEditId = input.dataset.qty;
+      state.qtyDraft = digits;
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        input.blur();
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        const current = parseQty(input.value) ?? itemQty(state.list.items.find((entry) => entry.id === input.dataset.qty));
+        commitQty(input.dataset.qty, String(current + 1));
+        render();
+      }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        const current = parseQty(input.value) ?? itemQty(state.list.items.find((entry) => entry.id === input.dataset.qty));
+        commitQty(input.dataset.qty, String(Math.max(1, current - 1)));
+        render();
+      }
+    });
+    input.addEventListener("blur", () => {
+      if (state.qtyEditId !== input.dataset.qty) return;
+      const id = input.dataset.qty;
+      commitQty(id, input.value);
+      const item = state.list.items.find((entry) => entry.id === id && !entry.deleted);
+      if (!item) return;
+      input.value = String(itemQty(item));
+      const down = app.querySelector(`[data-qty-down="${CSS.escape(id)}"]`);
+      if (down) down.disabled = itemQty(item) <= 1;
+    });
+  });
+
+  app.querySelectorAll("[data-qty-up]").forEach((button) => {
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => {
+      const item = state.list.items.find((entry) => entry.id === button.dataset.qtyUp && !entry.deleted);
+      if (!item) return;
+      const current = state.qtyEditId === item.id ? (parseQty(state.qtyDraft) ?? itemQty(item)) : itemQty(item);
+      state.qtyEditId = "";
+      state.qtyDraft = "";
+      setItemQty(item.id, current + 1);
+      render();
+    });
+  });
+
+  app.querySelectorAll("[data-qty-down]").forEach((button) => {
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => {
+      const item = state.list.items.find((entry) => entry.id === button.dataset.qtyDown && !entry.deleted);
+      if (!item) return;
+      const current = state.qtyEditId === item.id ? (parseQty(state.qtyDraft) ?? itemQty(item)) : itemQty(item);
+      state.qtyEditId = "";
+      state.qtyDraft = "";
+      setItemQty(item.id, Math.max(1, current - 1));
+      render();
+    });
+  });
 }
 
 function standardItemMarkup(item, index, total) {
@@ -606,6 +731,7 @@ function shoppingMarkup(items) {
           <input type="checkbox" data-check="${esc(item.id)}" ${item.checked ? "checked" : ""} aria-label="Marcar ${esc(item.name)}">
           ${numberMarkup(index)}
           <span class="item-name">${esc(item.name)}${item.checked && item.checkedBy ? `<small class="item-meta">Comprado por ${esc(item.checkedBy)}</small>` : ""}</span>
+          ${qtyMarkup(item)}
           <button type="button" class="ghost" data-remove="${esc(item.id)}">Quitar</button>
         </li>
       `).join("")}
@@ -680,6 +806,7 @@ function render() {
         id: uid(),
         name,
         order: Number(item.order || 0),
+        qty: 1,
         checked: false,
         checkedBy: "",
         deleted: false,
@@ -745,10 +872,25 @@ function render() {
       if (!item) return;
       item.deleted = true;
       item.updatedAt = Date.now();
+      if (state.qtyEditId === item.id) {
+        state.qtyEditId = "";
+        state.qtyDraft = "";
+      }
       touch();
       render();
     });
   });
+
+  bindQty();
+
+  if (state.qtyEditId) {
+    const input = app.querySelector(`[data-qty="${CSS.escape(state.qtyEditId)}"]`);
+    if (input) {
+      input.focus();
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+    }
+  }
 }
 
 state.device = loadJSON(DEVICE_KEY, null);
