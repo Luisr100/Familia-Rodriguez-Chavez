@@ -9,7 +9,7 @@ Portal personal de la familia. La pantalla de inicio es oscura, muestra cada dí
 3. Anota el ingreso a mano.
 4. Para un gasto, pulsa **Escanear factura**, toma la foto y confirma el monto. También puedes anotarlo sin foto.
 5. En **Registros**, **Modificar** abre el movimiento y **Eliminar** lo borra después de confirmar.
-6. El tablero muestra el disponible y el gasto por Combustible, Comida, Transporte, Compras y las demás categorías.
+6. El tablero muestra el disponible y el gasto por Combustible, Comida, Transporte, Compras, Mesada, Préstamo, Propina, Regalo, Ofrendas y las demás categorías. Si un registro quedó mal clasificado, **Modificar** permite cambiar la categoría y el gráfico se ajusta.
 7. **Este mes** mira un mes. **Todo el año** suma enero a diciembre. Cambiar de mes no borra los registros.
 8. **Analisis** abre la lectura de la casa: tasa de ahorro, ritmo del año, esencial contra discrecional y dónde apretar.
 9. **Crear lista del supermercado** carga huevos, avena, mantequilla, leche, mayonesa, tomates, zanahoria, cilantro, repollo, suavizante de bebé, papel higiénico, carne molida de res 95/5, pimientos, plátanos y yuca. También se puede agregar otro artículo. Quien va al súper marca lo comprado, y el otro teléfono lo ve en vivo.

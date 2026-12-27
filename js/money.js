@@ -8,6 +8,11 @@ export const CATEGORIES = [
   { id: "hogar", name: "Hogar", tint: "#e7c56b" },
   { id: "entretenimiento", name: "Entretenimiento", tint: "#ff9ec7" },
   { id: "educacion", name: "Educación", tint: "#9ad07a" },
+  { id: "mesada", name: "Mesada", tint: "#f2c14e" },
+  { id: "prestamo", name: "Préstamo", tint: "#c9a0ff" },
+  { id: "propina", name: "Propina", tint: "#7ad0c8" },
+  { id: "regalo", name: "Regalo", tint: "#ff8fb8" },
+  { id: "ofrendas", name: "Ofrendas", tint: "#d4b483" },
   { id: "otros", name: "Otros", tint: "#c5c1b7" }
 ];
 
@@ -22,7 +27,12 @@ const CATEGORY_RULES = [
   ["educacion", /\b(colegio|escuela|universidad|matr[ií]cula|curso|libro|educaci[oó]n)\b/i],
   ["hogar", /\b(ferreter[ií]a|mueble|limpieza|hogar|detergente)\b/i],
   ["entretenimiento", /\b(cine|spotify|disney|juego|bar|discoteca|entretenimiento)\b/i],
-  ["compras", /\b(tienda|plaza|amazon|shein|zara|ropa|compras)\b/i]
+  ["compras", /\b(tienda|plaza|amazon|shein|zara|ropa|compras)\b/i],
+  ["mesada", /\b(mesada)\b/i],
+  ["prestamo", /\b(pr[eé]stamo|prestamo)\b/i],
+  ["propina", /\b(propina)\b/i],
+  ["regalo", /\b(regalo|regalos)\b/i],
+  ["ofrendas", /\b(ofrenda|ofrendas|diezmo)\b/i]
 ];
 
 export function emptyLedger(couple = ["", ""], currency = "DOP") {
@@ -123,6 +133,10 @@ export function parseAmount(raw) {
 
 export function categoryById(id) {
   return CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+}
+
+export function expenseCategoryId(id) {
+  return CATEGORIES.some((cat) => cat.id === id) ? id : "otros";
 }
 
 export function guessCategory(text) {
@@ -292,7 +306,7 @@ export function summarize(ledger, period, budgetMonths = 1) {
   const earned = round(incomes.reduce((sum, item) => sum + Number(item.amount || 0), 0));
   const spent = round(expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0));
   const byCategory = CATEGORIES.map((cat) => {
-    const amount = round(expenses.filter((item) => item.category === cat.id).reduce((sum, item) => sum + Number(item.amount || 0), 0));
+    const amount = round(expenses.filter((item) => expenseCategoryId(item.category) === cat.id).reduce((sum, item) => sum + Number(item.amount || 0), 0));
     const monthly = Number(ledger.budgets?.[cat.id] || 0);
     return { ...cat, amount, budget: monthly ? round(monthly * budgetMonths) : 0 };
   }).filter((cat) => cat.amount > 0 || cat.budget > 0);
@@ -333,7 +347,7 @@ function round(n) {
 
 export function ledgerSignature(ledger) {
   const data = normalize(ledger);
-  const pack = (list) => list.map((item) => [item.id, item.updatedAt || 0, item.deleted ? 1 : 0, item.amount]).sort().join(";");
+  const pack = (list) => list.map((item) => [item.id, item.updatedAt || 0, item.deleted ? 1 : 0, item.amount, item.category || item.source || ""]).sort().join(";");
   return [
     data.meta.updatedAt,
     data.meta.currency,
@@ -380,5 +394,14 @@ export function selfCheck() {
   const merged = mergeLedgers(older, newer);
   if (merged.expenses.find((item) => item.id === "1").amount !== 9) issues.push("merge amount");
   if (active(merged.expenses).some((item) => item.id === "2")) issues.push("tombstone");
+  const recat = emptyLedger(["Ana", "Luis"]);
+  recat.expenses.push({ id: "r1", amount: 200, date: "2026-12-10", category: "otros", person: "Ana", updatedAt: 1, createdAt: 1 });
+  recat.expenses[0].category = "ofrendas";
+  recat.expenses[0].updatedAt = 2;
+  const recatSummary = summarize(recat, "2026-12");
+  if (!recatSummary.byCategory.some((cat) => cat.id === "ofrendas" && cat.amount === 200)) issues.push("recategorize chart");
+  if (recatSummary.byCategory.some((cat) => cat.id === "otros")) issues.push("old category still on chart");
+  if (guessCategory("Ofrenda de la iglesia") !== "ofrendas") issues.push("guess ofrendas");
+  if (guessCategory("Mesada de diciembre") !== "mesada") issues.push("guess mesada");
   return issues;
 }

@@ -4,6 +4,7 @@ import {
   active,
   categoryById,
   emptyLedger,
+  expenseCategoryId,
   formatDayTime,
   formatMoney,
   formatMonth,
@@ -284,7 +285,7 @@ function renderHome() {
     if (state.filter === "all") return true;
     if (state.filter === "income") return item.kind === "income";
     if (state.filter === "expense") return item.kind === "expense";
-    return item.category === state.filter || item.person === state.filter;
+    return expenseCategoryId(item.category) === state.filter || item.person === state.filter;
   });
 
   app.innerHTML = `
@@ -373,11 +374,11 @@ function renderHome() {
           <button class="chip ${state.filter === "all" ? "is-on" : ""}" data-filter="all" type="button">Todo</button>
           <button class="chip ${state.filter === "expense" ? "is-on" : ""}" data-filter="expense" type="button">Gastos</button>
           <button class="chip ${state.filter === "income" ? "is-on" : ""}" data-filter="income" type="button">Ingresos</button>
-          ${CATEGORIES.slice(0, 4).map((cat) => `<button class="chip ${state.filter === cat.id ? "is-on" : ""}" data-filter="${esc(cat.id)}" type="button">${esc(cat.name)}</button>`).join("")}
+          ${CATEGORIES.map((cat) => `<button class="chip ${state.filter === cat.id ? "is-on" : ""}" data-filter="${esc(cat.id)}" type="button">${esc(cat.name)}</button>`).join("")}
         </div>
         <div class="moves">
           ${moves.length ? moves.map((item) => {
-            const cat = item.kind === "expense" ? categoryById(item.category) : null;
+            const cat = item.kind === "expense" ? categoryById(expenseCategoryId(item.category)) : null;
             const title = item.kind === "income" ? (item.source || "Ingreso") : (item.merchant || cat.name);
             return `
               <article class="move ${item.id === state.highlight ? "is-new" : ""}">
@@ -457,7 +458,7 @@ function openForm(kind, existing) {
   state.draft = existing ? {
     kind,
     amount: String(existing.amount ?? ""),
-    category: existing.category || "comida",
+    category: expenseCategoryId(existing.category || "comida"),
     source: existing.source || "Salario",
     person: existing.person || me(),
     date: existing.date || todayISO(),
@@ -515,9 +516,10 @@ function renderForm() {
         <label class="field"><span>Fecha</span><input name="date" type="date" required value="${esc(draft.date)}"></label>
         <label class="field"><span>Nota</span><input name="note" maxlength="80" value="${esc(draft.note)}" placeholder="Opcional"></label>
         ${draft.ocrText ? `<p class="note">Leído de la factura. Revisa el monto antes de guardar.</p>` : ""}
+        ${state.editing && isExpense ? `<p class="note">Puedes cambiar la categoría de este registro. Al guardar, el gráfico se actualiza con la categoría correcta.</p>` : ""}
         <p class="note">${esc(state.error)}</p>
         <div class="actions">
-          <button class="primary" type="submit">Guardar</button>
+          <button class="primary" type="submit">${state.editing ? "Guardar cambios" : "Guardar"}</button>
           ${state.editing ? `<button class="danger" type="button" id="deleteMove">Borrar</button>` : `<button class="ghost" type="button" id="cancelForm">Cancelar</button>`}
         </div>
       </form>
@@ -567,7 +569,7 @@ function renderForm() {
     };
     if (isExpense) {
       Object.assign(record, {
-        category: state.draft.category,
+        category: expenseCategoryId(state.draft.category),
         merchant: form.merchant.value.trim(),
         method: state.draft.method,
         ocrText: state.draft.ocrText
@@ -580,8 +582,11 @@ function renderForm() {
     }
     state.scanImage = null;
     state.seen.add(record.id);
+    const wasEditing = Boolean(state.editing);
     persistAndPublish();
-    toast(isExpense ? "Gasto guardado" : "Ingreso guardado");
+    toast(wasEditing
+      ? (isExpense ? "Gasto actualizado" : "Ingreso actualizado")
+      : (isExpense ? "Gasto guardado" : "Ingreso guardado"));
     goHome();
   });
   document.getElementById("deleteMove")?.addEventListener("click", () => {
@@ -829,7 +834,7 @@ function renderAnalysis() {
               <div>
                 <p class="label">Discrecional</p>
                 <p class="money small">${esc(formatMoney(report.discretionary, currency))}</p>
-                <small class="muted">${esc(String(report.discretionaryShare))}% · compras, ocio y otros</small>
+                <small class="muted">${esc(String(report.discretionaryShare))}% · compras, ocio, regalos, ofrendas y otros</small>
               </div>
             </div>
             <div class="stack" aria-hidden="true">
