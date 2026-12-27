@@ -52,9 +52,39 @@ export function emptyLedger(couple = ["", ""], currency = "DOP") {
     },
     budgets: {},
     categories: defaultCategories(),
+    wallets: { cash: 0, bank: 0, updatedAt: 0 },
     incomes: [],
-    expenses: []
+    expenses: [],
+    transfers: []
   };
+}
+
+export function accountOf(item) {
+  return item?.account === "cash" ? "cash" : "bank";
+}
+
+export function walletsOf(ledger) {
+  const opening = ledger?.wallets || {};
+  let cash = Number(opening.cash || 0);
+  let bank = Number(opening.bank || 0);
+  for (const item of active(ledger?.incomes)) {
+    if (accountOf(item) === "cash") cash += Number(item.amount || 0);
+    else bank += Number(item.amount || 0);
+  }
+  for (const item of active(ledger?.expenses)) {
+    if (accountOf(item) === "cash") cash -= Number(item.amount || 0);
+    else bank -= Number(item.amount || 0);
+  }
+  for (const item of active(ledger?.transfers)) {
+    const amount = Number(item.amount || 0);
+    if (item.from === "cash") cash -= amount;
+    else bank -= amount;
+    if (item.to === "cash") cash += amount;
+    else bank += amount;
+  }
+  cash = round(cash);
+  bank = round(bank);
+  return { cash, bank, total: round(cash + bank) };
 }
 
 export function defaultCategories() {
@@ -80,6 +110,8 @@ export function categoriesOf(ledger) {
 
 export function ensureCategories(ledger) {
   const data = ledger || emptyLedger();
+  if (!Array.isArray(data.transfers)) data.transfers = [];
+  if (!data.wallets) data.wallets = { cash: 0, bank: 0, updatedAt: 0 };
   if (!Array.isArray(data.categories) || !data.categories.length) {
     data.categories = defaultCategories();
     return data;
@@ -298,8 +330,8 @@ export function mergeLedgers(local, remote) {
   if (!local) return normalize(remote);
   const left = normalize(local);
   const right = normalize(remote);
-  const localCount = active(left.incomes).length + active(left.expenses).length;
-  const remoteCount = active(right.incomes).length + active(right.expenses).length;
+  const localCount = active(left.incomes).length + active(left.expenses).length + active(left.transfers).length;
+  const remoteCount = active(right.incomes).length + active(right.expenses).length + active(right.transfers).length;
   const remoteLeads = remoteCount > 0 && localCount === 0
     ? true
     : (right.meta.updatedAt || 0) >= (left.meta.updatedAt || 0);
@@ -322,8 +354,10 @@ export function mergeLedgers(local, remote) {
     meta,
     budgets,
     categories: mergeRecords(left.categories, right.categories),
+    wallets: (right.wallets?.updatedAt || 0) >= (left.wallets?.updatedAt || 0) ? right.wallets : left.wallets,
     incomes: mergeRecords(left.incomes, right.incomes),
-    expenses: mergeRecords(left.expenses, right.expenses)
+    expenses: mergeRecords(left.expenses, right.expenses),
+    transfers: mergeRecords(left.transfers, right.transfers)
   });
 }
 
@@ -350,8 +384,14 @@ export function normalize(ledger) {
         deleted: Boolean(cat.deleted)
       })).filter((cat) => cat.id)
       : defaultCategories(),
+    wallets: {
+      cash: Number(src.wallets?.cash || 0),
+      bank: Number(src.wallets?.bank || 0),
+      updatedAt: src.wallets?.updatedAt || 0
+    },
     incomes: Array.isArray(src.incomes) ? src.incomes : [],
-    expenses: Array.isArray(src.expenses) ? src.expenses : []
+    expenses: Array.isArray(src.expenses) ? src.expenses : [],
+    transfers: Array.isArray(src.transfers) ? src.transfers : []
   };
 }
 
@@ -419,7 +459,9 @@ export function ledgerSignature(ledger) {
     JSON.stringify(data.budgets || {}),
     (data.categories || []).map((cat) => [cat.id, cat.name, cat.updatedAt || 0, cat.deleted ? 1 : 0]).sort().join(";"),
     pack(data.incomes),
-    pack(data.expenses)
+    pack(data.expenses),
+    pack(data.transfers),
+    JSON.stringify(data.wallets || {})
   ].join("~");
 }
 
@@ -471,5 +513,13 @@ export function selfCheck() {
   if (guessCategory("Torta de cumpleaños") !== "cumpleanos") issues.push("guess cumpleanos");
   const seeded = ensureCategories(emptyLedger(["Ana", "Luis"]));
   if (!categoriesOf(seeded).some((cat) => cat.id === "cumpleanos")) issues.push("cumpleanos missing");
+  const wallets = emptyLedger(["Ana", "Luis"]);
+  wallets.wallets = { cash: 0, bank: 1000, updatedAt: 1 };
+  wallets.transfers.push({ id: "t1", amount: 300, from: "bank", to: "cash", date: "2026-12-12", person: "Ana", updatedAt: 1, createdAt: 1 });
+  const afterWithdraw = walletsOf(wallets);
+  if (afterWithdraw.bank !== 700 || afterWithdraw.cash !== 300 || afterWithdraw.total !== 1000) issues.push("withdraw moved balance");
+  wallets.expenses.push({ id: "e1", amount: 50, account: "cash", date: "2026-12-12", category: "comida", person: "Ana", updatedAt: 1, createdAt: 1 });
+  const afterCashSpend = walletsOf(wallets);
+  if (afterCashSpend.cash !== 250 || afterCashSpend.bank !== 700 || afterCashSpend.total !== 950) issues.push("cash spend");
   return issues;
 }

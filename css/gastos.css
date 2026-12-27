@@ -104,6 +104,46 @@ a { color: var(--gold); }
   font-size: 13px;
 }
 
+.balance-now {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.balance-total {
+  background:
+    radial-gradient(300px 120px at 0 0, rgba(228, 177, 90, 0.18), transparent 60%),
+    var(--card);
+}
+
+.wallet-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.wallet-split .money {
+  white-space: nowrap;
+  font-size: clamp(20px, 5.4vw, 26px);
+}
+
+.wallet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.wallet-actions button {
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.note.tight { margin: 8px 0 0; }
+
+.move em.move { color: var(--gold); }
+
 .entrybar {
   display: grid;
   grid-template-columns: 1fr 1fr 1.2fr;
@@ -651,7 +691,7 @@ progress { width: 100%; height: 8px; }
 }
 
 @media (max-width: 800px) {
-  .entrybar, .cat-add, .cat-edit { grid-template-columns: 1fr; }
+  .entrybar, .cat-add, .cat-edit, .wallet-split, .wallet-actions { grid-template-columns: 1fr; }
   .cat-row { align-items: flex-start; flex-direction: column; }
   .balance, .layout, .kpis, .split { grid-template-columns: 1fr; }
   .year-months { grid-template-columns: repeat(2, 1fr); }
