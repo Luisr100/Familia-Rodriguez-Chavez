@@ -21,7 +21,7 @@ export const DEFAULT_CATEGORIES = CATEGORIES.map((cat) => ({ ...cat }));
 
 const CATEGORY_TINTS = ["#f0a35e", "#ff8b7b", "#7eb6ff", "#d7a6ff", "#6edcb5", "#8fd3ff", "#e7c56b", "#ff9ec7", "#9ad07a", "#f2c14e", "#c9a0ff", "#7ad0c8", "#ff8fb8", "#d4b483", "#ffb86b", "#c5c1b7"];
 
-export const INCOME_SOURCES = ["Salario", "Extra", "Negocio", "Transferencia", "Otro"];
+export const INCOME_SOURCES = ["Salario", "Extra", "Negocio", "Transferencia", "Mesada", "Remesa", "Otro"];
 
 const CATEGORY_RULES = [
   ["combustible", /\b(shell|texaco|esso|terpel|gasolina|combustible|petroleo|petróleo|glp|fuel|estacion de servicio|estación de servicio)\b/i],
@@ -521,5 +521,7 @@ export function selfCheck() {
   wallets.expenses.push({ id: "e1", amount: 50, account: "cash", date: "2026-12-12", category: "comida", person: "Ana", updatedAt: 1, createdAt: 1 });
   const afterCashSpend = walletsOf(wallets);
   if (afterCashSpend.cash !== 250 || afterCashSpend.bank !== 700 || afterCashSpend.total !== 950) issues.push("cash spend");
+  if (!INCOME_SOURCES.includes("Mesada") || !INCOME_SOURCES.includes("Remesa")) issues.push("income origins");
+  if (INCOME_SOURCES[0] !== "Salario" || INCOME_SOURCES.at(-1) !== "Otro") issues.push("income origin order");
   return issues;
 }
