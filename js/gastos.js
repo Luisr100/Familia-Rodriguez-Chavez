@@ -316,7 +316,8 @@ function renderHome() {
   const yearView = state.scope === "year";
   const summary = yearView ? summarizeYear(state.ledger, currentYear()) : summarize(state.ledger, state.month);
   const currency = summary.currency;
-  const maxCat = Math.max(1, ...summary.byCategory.map((item) => item.amount));
+  const rankedCats = [...summary.byCategory].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
+  const maxCat = Math.max(1, ...rankedCats.map((item) => item.amount));
   const periodLabel = yearView ? `Año ${currentYear()}` : formatMonth(state.month);
   const wallets = walletsOf(state.ledger);
   const period = yearView ? currentYear() : state.month;
@@ -402,7 +403,7 @@ function renderHome() {
       <section class="layout">
         <article class="card">
           <h2>Dónde está el gasto</h2>
-          ${summary.byCategory.length ? summary.byCategory.map((cat) => `
+          ${rankedCats.length ? rankedCats.map((cat) => `
             <div class="bar-row">
               <header>
                 <span><i class="swatch" style="background:${esc(cat.tint)}"></i>${esc(cat.name)}</span>
