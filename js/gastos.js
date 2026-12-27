@@ -9,6 +9,7 @@ import {
   formatDayTime,
   formatMoney,
   formatMonth,
+  inPeriod,
   mergeLedgers,
   monthKey,
   nextCategoryTint,
@@ -20,7 +21,9 @@ import {
   summarize,
   summarizeYear,
   todayISO,
-  uid
+  uid,
+  accountOf,
+  walletsOf
 } from "./money.js";
 import { readReceipt } from "./ocr.js";
 import { createSync } from "./sync.js";
@@ -74,6 +77,7 @@ function recordFilterOptions() {
   const options = [
     { id: "expense", name: "Gastos" },
     { id: "income", name: "Ingresos" },
+    { id: "transfer", name: "Retiros" },
     ...catsAZ().map((cat) => ({ id: cat.id, name: cat.name }))
   ];
   options.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
@@ -95,8 +99,14 @@ function blankDraft(kind) {
     note: "",
     merchant: "",
     method: "manual",
-    ocrText: ""
+    ocrText: "",
+    account: "bank",
+    transfer: "withdraw"
   };
+}
+
+function accountLabel(account) {
+  return account === "cash" ? "Efectivo" : "Banco";
 }
 
 function esc(value) {
@@ -308,12 +318,20 @@ function renderHome() {
   const currency = summary.currency;
   const maxCat = Math.max(1, ...summary.byCategory.map((item) => item.amount));
   const periodLabel = yearView ? `Año ${currentYear()}` : formatMonth(state.month);
-  const moves = summary.moves.filter((item) => {
-    if (state.filter === "all") return true;
-    if (state.filter === "income") return item.kind === "income";
-    if (state.filter === "expense") return item.kind === "expense";
-    return expenseCategoryId(item.category, state.ledger) === state.filter || item.person === state.filter;
-  });
+  const wallets = walletsOf(state.ledger);
+  const period = yearView ? currentYear() : state.month;
+  const transfers = active(state.ledger.transfers)
+    .filter((item) => inPeriod(item.date, period))
+    .map((item) => ({ ...item, kind: "transfer" }));
+  const moves = [...summary.moves, ...transfers]
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.createdAt || 0) - (a.createdAt || 0))
+    .filter((item) => {
+      if (state.filter === "all") return true;
+      if (state.filter === "income") return item.kind === "income";
+      if (state.filter === "expense") return item.kind === "expense";
+      if (state.filter === "transfer") return item.kind === "transfer";
+      return item.kind === "expense" && (expenseCategoryId(item.category, state.ledger) === state.filter || item.person === state.filter);
+    });
 
   app.innerHTML = `
     <main class="app">
@@ -346,9 +364,30 @@ function renderHome() {
         <button class="icon-btn" type="button" id="nextMonth" aria-label="${yearView ? "Año siguiente" : "Mes siguiente"}">›</button>
       </div>
       <p class="note">Los registros no se borran al cambiar de mes. Todo el año muestra el acumulado de enero a diciembre.</p>
+      <section class="balance-now">
+        <article class="card balance-total">
+          <p class="label">Balance</p>
+          <p class="money ${wallets.total < 0 ? "neg" : ""}">${esc(formatMoney(wallets.total, currency))}</p>
+          <p class="note tight">Efectivo y banco juntos. Un retiro mueve el dinero; no lo gasta.</p>
+        </article>
+        <div class="wallet-split">
+          <article class="card">
+            <p class="label">Efectivo</p>
+            <p class="money small ${wallets.cash < 0 ? "neg" : ""}">${esc(formatMoney(wallets.cash, currency))}</p>
+          </article>
+          <article class="card">
+            <p class="label">Banco</p>
+            <p class="money small ${wallets.bank < 0 ? "neg" : ""}">${esc(formatMoney(wallets.bank, currency))}</p>
+          </article>
+        </div>
+        <div class="wallet-actions">
+          <button class="ghost" type="button" id="addWithdraw">Retiro del banco</button>
+          <button class="ghost" type="button" id="addDeposit">Depósito al banco</button>
+        </div>
+      </section>
       <section class="balance">
         <article class="card">
-          <p class="label">Disponible</p>
+          <p class="label">Del periodo</p>
           <p class="money ${summary.left < 0 ? "neg" : ""}">${esc(formatMoney(summary.left, currency))}</p>
         </article>
         <article class="card">
@@ -411,15 +450,26 @@ function renderHome() {
         <div class="moves">
           ${moves.length ? moves.map((item) => {
             const cat = item.kind === "expense" ? categoryById(expenseCategoryId(item.category, state.ledger), state.ledger) : null;
-            const title = item.kind === "income" ? (item.source || "Ingreso") : (item.merchant || cat.name);
+            const title = item.kind === "income"
+              ? (item.source || "Ingreso")
+              : item.kind === "transfer"
+                ? (item.to === "cash" ? "Retiro del banco" : "Depósito al banco")
+                : (item.merchant || cat.name);
+            const detail = item.kind === "income"
+              ? ` · ${accountLabel(accountOf(item))}`
+              : item.kind === "transfer"
+                ? ` · ${accountLabel(item.from)} → ${accountLabel(item.to)}`
+                : ` · ${esc(cat.name)} · ${accountLabel(accountOf(item))}`;
+            const sign = item.kind === "income" ? "+" : item.kind === "transfer" ? "" : "−";
+            const tone = item.kind === "income" ? "in" : item.kind === "transfer" ? "move" : "out";
             return `
               <article class="move ${item.id === state.highlight ? "is-new" : ""}">
                 <div class="move-main">
                   <div>
                     <strong>${esc(title)}</strong>
-                    <small>${esc(formatDayTime(item.date, item.createdAt))} · ${esc(item.person || "Casa")}${item.kind === "expense" ? ` · ${esc(cat.name)}` : ""}</small>
+                    <small>${esc(formatDayTime(item.date, item.createdAt))} · ${esc(item.person || "Casa")}${detail}</small>
                   </div>
-                  <em class="${item.kind === "income" ? "in" : "out"}">${item.kind === "income" ? "+" : "−"} ${esc(formatMoney(item.amount, currency))}</em>
+                  <em class="${tone}">${sign} ${esc(formatMoney(item.amount, currency))}</em>
                 </div>
                 <div class="move-actions">
                   <button class="ghost" type="button" data-edit="${esc(item.id)}" data-kind="${esc(item.kind)}">Modificar</button>
@@ -455,6 +505,8 @@ function renderHome() {
   document.getElementById("openSettings").onclick = () => { state.view = "settings"; render(); };
   document.getElementById("addIncome").onclick = () => openForm("income");
   document.getElementById("addExpense").onclick = () => openForm("expense");
+  document.getElementById("addWithdraw").onclick = () => openForm("transfer", null, "withdraw");
+  document.getElementById("addDeposit").onclick = () => openForm("transfer", null, "deposit");
   document.getElementById("scanBtn").onclick = openScan;
   document.getElementById("recordFilter").onchange = (event) => {
     state.filter = event.currentTarget.value;
@@ -581,10 +633,14 @@ function deleteCategory(id) {
 }
 
 function deleteRecord(kind, id) {
-  const list = kind === "income" ? state.ledger.incomes : state.ledger.expenses;
+  const list = kind === "income" ? state.ledger.incomes : kind === "transfer" ? state.ledger.transfers : state.ledger.expenses;
   const current = list.find((item) => item.id === id && !item.deleted);
   if (!current) return;
-  const label = kind === "income" ? (current.source || "este ingreso") : (current.merchant || "este gasto");
+  const label = kind === "income"
+    ? (current.source || "este ingreso")
+    : kind === "transfer"
+      ? (current.to === "cash" ? "este retiro" : "este depósito")
+      : (current.merchant || "este gasto");
   if (!confirm(`¿Eliminar ${label}?`)) return;
   current.deleted = true;
   current.updatedAt = Date.now();
@@ -593,7 +649,7 @@ function deleteRecord(kind, id) {
   render();
 }
 
-function openForm(kind, existing) {
+function openForm(kind, existing, transfer = "withdraw") {
   state.editing = existing || null;
   state.draft = existing ? {
     kind,
@@ -605,15 +661,17 @@ function openForm(kind, existing) {
     note: existing.note || "",
     merchant: existing.merchant || "",
     method: existing.method || "manual",
-    ocrText: existing.ocrText || ""
-  } : { ...blankDraft(kind), person: me() };
+    ocrText: existing.ocrText || "",
+    account: accountOf(existing),
+    transfer: existing.to === "bank" ? "deposit" : "withdraw"
+  } : { ...blankDraft(kind), person: me(), transfer };
   state.view = "form";
   state.error = "";
   render();
 }
 
 function openDetail(kind, id) {
-  const list = kind === "income" ? state.ledger.incomes : state.ledger.expenses;
+  const list = kind === "income" ? state.ledger.incomes : kind === "transfer" ? state.ledger.transfers : state.ledger.expenses;
   const item = list.find((row) => row.id === id && !row.deleted);
   if (!item) return;
   openForm(kind, item);
@@ -622,7 +680,10 @@ function openDetail(kind, id) {
 function renderForm() {
   const draft = state.draft;
   const isExpense = draft.kind === "expense";
-  const title = state.editing ? (isExpense ? "Editar gasto" : "Editar ingreso") : (isExpense ? "Nuevo gasto" : "Nuevo ingreso");
+  const isTransfer = draft.kind === "transfer";
+  const title = state.editing
+    ? (isTransfer ? (draft.transfer === "deposit" ? "Editar depósito" : "Editar retiro") : isExpense ? "Editar gasto" : "Editar ingreso")
+    : (isTransfer ? (draft.transfer === "deposit" ? "Depósito al banco" : "Retiro del banco") : isExpense ? "Nuevo gasto" : "Nuevo ingreso");
   app.innerHTML = `
     <main class="app sheet">
       <button class="linkish" type="button" id="backHome">← Volver</button>
@@ -634,17 +695,33 @@ function renderForm() {
         <div class="amounts">
           ${["100", "250", "500", "1000", "2000"].map((n) => `<button class="chip choice" type="button" data-amount="${n}">${n}</button>`).join("")}
         </div>
-        ${isExpense ? `
+        ${isTransfer ? `
+          <p class="note">${draft.transfer === "deposit"
+            ? "El efectivo baja y el banco sube. El balance total no cambia."
+            : "El banco baja y el efectivo sube. El balance total no cambia."}</p>
+        ` : isExpense ? `
           <label class="field"><span>Comercio</span><input name="merchant" maxlength="48" value="${esc(draft.merchant)}" placeholder="Supermercado, bomba, farmacia…"></label>
           <div class="field"><span>Categoría</span>
             <div class="choices">
               ${cats().map((cat) => `<button class="chip choice ${draft.category === cat.id ? "is-on" : ""}" type="button" data-category="${esc(cat.id)}">${esc(cat.name)}</button>`).join("")}
             </div>
           </div>
+          <div class="field"><span>Pagado con</span>
+            <div class="choices">
+              <button class="chip choice ${draft.account === "cash" ? "is-on" : ""}" type="button" data-account="cash">Efectivo</button>
+              <button class="chip choice ${draft.account !== "cash" ? "is-on" : ""}" type="button" data-account="bank">Banco</button>
+            </div>
+          </div>
         ` : `
           <div class="field"><span>Origen</span>
             <div class="choices">
               ${INCOME_SOURCES.map((source) => `<button class="chip choice ${draft.source === source ? "is-on" : ""}" type="button" data-source="${esc(source)}">${esc(source)}</button>`).join("")}
+            </div>
+          </div>
+          <div class="field"><span>Entró a</span>
+            <div class="choices">
+              <button class="chip choice ${draft.account === "cash" ? "is-on" : ""}" type="button" data-account="cash">Efectivo</button>
+              <button class="chip choice ${draft.account !== "cash" ? "is-on" : ""}" type="button" data-account="bank">Banco</button>
             </div>
           </div>
         `}
@@ -688,6 +765,9 @@ function renderForm() {
   form.querySelectorAll("[data-person]").forEach((btn) => {
     btn.onclick = () => { keepDraft(); state.draft.person = btn.dataset.person; render(); };
   });
+  form.querySelectorAll("[data-account]").forEach((btn) => {
+    btn.onclick = () => { keepDraft(); state.draft.account = btn.dataset.account; render(); };
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const amount = parseAmount(form.amount.value);
@@ -707,17 +787,26 @@ function renderForm() {
       updatedAt: now,
       deleted: false
     };
-    if (isExpense) {
+    if (isTransfer) {
+      const withdraw = state.draft.transfer !== "deposit";
+      Object.assign(record, {
+        from: withdraw ? "bank" : "cash",
+        to: withdraw ? "cash" : "bank"
+      });
+      upsert(state.ledger.transfers, record);
+    } else if (isExpense) {
       Object.assign(record, {
         category: expenseCategoryId(state.draft.category, state.ledger),
         merchant: form.merchant.value.trim(),
         method: state.draft.method,
-        ocrText: state.draft.ocrText
+        ocrText: state.draft.ocrText,
+        account: state.draft.account === "cash" ? "cash" : "bank"
       });
       upsert(state.ledger.expenses, record);
       if (state.scanImage) savePhoto(record.id, state.scanImage).catch(() => {});
     } else {
       record.source = state.draft.source;
+      record.account = state.draft.account === "cash" ? "cash" : "bank";
       upsert(state.ledger.incomes, record);
     }
     state.scanImage = null;
@@ -725,13 +814,13 @@ function renderForm() {
     const wasEditing = Boolean(state.editing);
     persistAndPublish();
     toast(wasEditing
-      ? (isExpense ? "Gasto actualizado" : "Ingreso actualizado")
-      : (isExpense ? "Gasto guardado" : "Ingreso guardado"));
+      ? (isTransfer ? "Movimiento actualizado" : isExpense ? "Gasto actualizado" : "Ingreso actualizado")
+      : (isTransfer ? (state.draft.transfer === "deposit" ? "Depósito guardado" : "Retiro guardado") : isExpense ? "Gasto guardado" : "Ingreso guardado"));
     goHome();
   });
   document.getElementById("deleteMove")?.addEventListener("click", () => {
     if (!state.editing) return;
-    const list = isExpense ? state.ledger.expenses : state.ledger.incomes;
+    const list = isTransfer ? state.ledger.transfers : isExpense ? state.ledger.expenses : state.ledger.incomes;
     const current = list.find((item) => item.id === state.editing.id);
     if (!current) return;
     current.deleted = true;
@@ -778,6 +867,10 @@ function renderSettings() {
           </select>
         </label>
         <label class="field"><span>Frase familiar</span><input name="pin" type="password" minlength="4" value="${esc(state.device.pin || "")}"></label>
+        <h2>Saldo inicial</h2>
+        <p class="note">Pon lo que había en efectivo y en el banco antes de los registros de esta libreta.</p>
+        <label class="field"><span>Efectivo inicial</span><input name="cashOpen" inputmode="decimal" value="${esc(state.ledger.wallets?.cash || "")}" placeholder="0.00"></label>
+        <label class="field"><span>Banco inicial</span><input name="bankOpen" inputmode="decimal" value="${esc(state.ledger.wallets?.bank || "")}" placeholder="0.00"></label>
         ${categoryAdminHtml()}
         <h2>Presupuesto del mes</h2>
         ${cats().map((cat) => `
@@ -813,6 +906,11 @@ function renderSettings() {
       if (amount) nextBudgets[cat.id] = amount;
     }
     state.ledger.budgets = nextBudgets;
+    state.ledger.wallets = {
+      cash: parseAmount(data.get("cashOpen")) || 0,
+      bank: parseAmount(data.get("bankOpen")) || 0,
+      updatedAt: Date.now()
+    };
     saveDevice();
     persistAndPublish();
     if (pinChanged) startSync();
@@ -829,6 +927,9 @@ function exportCsv() {
   }
   for (const item of active(state.ledger.expenses).filter((row) => String(row.date || "").startsWith(period))) {
     rows.push(["gasto", item.date, item.person, catName(item.category), item.merchant || "", item.amount, item.note || ""]);
+  }
+  for (const item of active(state.ledger.transfers).filter((row) => String(row.date || "").startsWith(period))) {
+    rows.push([item.to === "cash" ? "retiro" : "deposito", item.date, item.person, `${accountLabel(item.from)} a ${accountLabel(item.to)}`, "", item.amount, item.note || ""]);
   }
   const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
