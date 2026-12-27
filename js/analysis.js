@@ -1,6 +1,6 @@
 import {
-  CATEGORIES,
   active,
+  categoriesOf,
   categoryById,
   shiftMonth,
   summarize,
@@ -36,7 +36,7 @@ export function buildAnalysis(ledger, { scope, month }) {
   const savingsRate = earned ? pct(saved, earned) : 0;
   const spendRate = earned ? pct(spent, earned) : 0;
 
-  const categories = CATEGORIES.map((cat) => {
+  const categories = categoriesOf(ledger).map((cat) => {
     const amount = summary.byCategory.find((item) => item.id === cat.id)?.amount || 0;
     const budget = summary.byCategory.find((item) => item.id === cat.id)?.budget || Number(ledger.budgets?.[cat.id] || 0) * (yearView ? 12 : 1);
     return {
@@ -68,7 +68,7 @@ export function buildAnalysis(ledger, { scope, month }) {
     .sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0));
   const largest = expenses.slice(0, 5).map((item) => ({
     ...item,
-    categoryName: categoryById(item.category).name
+    categoryName: categoryById(item.category, ledger).name
   }));
 
   const today = new Date();

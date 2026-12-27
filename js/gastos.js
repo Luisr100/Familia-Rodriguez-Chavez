@@ -1,19 +1,22 @@
 import {
-  CATEGORIES,
   INCOME_SOURCES,
   active,
+  categoriesOf,
   categoryById,
   emptyLedger,
+  ensureCategories,
   expenseCategoryId,
   formatDayTime,
   formatMoney,
   formatMonth,
   mergeLedgers,
   monthKey,
+  nextCategoryTint,
   normalize,
   parseAmount,
   parseReceipt,
   shiftMonth,
+  slugCategory,
   summarize,
   summarizeYear,
   todayISO,
@@ -54,8 +57,32 @@ const state = {
   error: "",
   scanImage: null,
   stream: null,
-  sync: null
+  sync: null,
+  categoryDraft: "",
+  editingCategory: ""
 };
+
+function cats() {
+  return categoriesOf(state.ledger);
+}
+
+function catsAZ() {
+  return cats().slice().sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
+}
+
+function recordFilterOptions() {
+  const options = [
+    { id: "expense", name: "Gastos" },
+    { id: "income", name: "Ingresos" },
+    ...catsAZ().map((cat) => ({ id: cat.id, name: cat.name }))
+  ];
+  options.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
+  return [{ id: "all", name: "Todo" }, ...options];
+}
+
+function catName(id) {
+  return categoryById(id, state.ledger).name;
+}
 
 function blankDraft(kind) {
   return {
@@ -175,7 +202,7 @@ function applyRemote(remote, info) {
     ...active(state.ledger.incomes).map((item) => item.id),
     ...active(state.ledger.expenses).map((item) => item.id)
   ]);
-  state.ledger = mergeLedgers(state.ledger, remote);
+  state.ledger = ensureCategories(mergeLedgers(state.ledger, remote));
   saveLedger();
   if ((state.ledger.meta.updatedAt || 0) > (remote?.meta?.updatedAt || 0)) {
     state.sync?.publish(state.ledger);
@@ -187,7 +214,7 @@ function applyRemote(remote, info) {
   if (fresh && info?.origin && info.origin !== state.device.deviceId) {
     state.highlight = fresh.id;
     const who = fresh.person || "La otra persona";
-    const label = fresh.category ? categoryById(fresh.category).name : (fresh.source || "Ingreso");
+    const label = fresh.category ? catName(fresh.category) : (fresh.source || "Ingreso");
     toast(`${who} registró ${label} · ${formatMoney(fresh.amount, state.ledger.meta.currency)}`);
   }
   render();
@@ -258,7 +285,7 @@ function renderSetup() {
       person: you,
       pin
     };
-    state.ledger = state.ledger ? normalize(state.ledger) : emptyLedger([you, partner], currency);
+    state.ledger = ensureCategories(state.ledger ? normalize(state.ledger) : emptyLedger([you, partner], currency));
     state.ledger.meta.couple = [you, partner];
     state.ledger.meta.currency = currency;
     state.ledger.meta.updatedAt = Date.now();
@@ -285,7 +312,7 @@ function renderHome() {
     if (state.filter === "all") return true;
     if (state.filter === "income") return item.kind === "income";
     if (state.filter === "expense") return item.kind === "expense";
-    return expenseCategoryId(item.category) === state.filter || item.person === state.filter;
+    return expenseCategoryId(item.category, state.ledger) === state.filter || item.person === state.filter;
   });
 
   app.innerHTML = `
@@ -303,6 +330,11 @@ function renderHome() {
         </div>
       </header>
       <p class="note" id="liveNote">${esc(state.live.detail || (state.live.room ? `Sala ${state.live.room}` : ""))}</p>
+      <div class="entrybar">
+        <button type="button" class="entry-in" id="addIncome">Ingreso</button>
+        <button type="button" class="entry-out" id="addExpense">Gasto</button>
+        <button type="button" class="scan" id="scanBtn">Escanear factura</button>
+      </div>
       <div class="scopebar">
         <button class="chip ${yearView ? "" : "is-on"}" type="button" data-scope="month">Este mes</button>
         <button class="chip ${yearView ? "is-on" : ""}" type="button" data-scope="year">Todo el año</button>
@@ -370,15 +402,15 @@ function renderHome() {
       </section>
       <section class="card" style="margin-top:12px">
         <h2>Registros</h2>
-        <div class="filters">
-          <button class="chip ${state.filter === "all" ? "is-on" : ""}" data-filter="all" type="button">Todo</button>
-          <button class="chip ${state.filter === "expense" ? "is-on" : ""}" data-filter="expense" type="button">Gastos</button>
-          <button class="chip ${state.filter === "income" ? "is-on" : ""}" data-filter="income" type="button">Ingresos</button>
-          ${CATEGORIES.map((cat) => `<button class="chip ${state.filter === cat.id ? "is-on" : ""}" data-filter="${esc(cat.id)}" type="button">${esc(cat.name)}</button>`).join("")}
-        </div>
+        <label class="record-filter">
+          <span>Filtro</span>
+          <select id="recordFilter">
+            ${recordFilterOptions().map((option) => `<option value="${esc(option.id)}" ${state.filter === option.id ? "selected" : ""}>${esc(option.name)}</option>`).join("")}
+          </select>
+        </label>
         <div class="moves">
           ${moves.length ? moves.map((item) => {
-            const cat = item.kind === "expense" ? categoryById(expenseCategoryId(item.category)) : null;
+            const cat = item.kind === "expense" ? categoryById(expenseCategoryId(item.category, state.ledger), state.ledger) : null;
             const title = item.kind === "income" ? (item.source || "Ingreso") : (item.merchant || cat.name);
             return `
               <article class="move ${item.id === state.highlight ? "is-new" : ""}">
@@ -399,11 +431,6 @@ function renderHome() {
         </div>
       </section>
     </main>
-    <div class="dock">
-      <button type="button" id="addIncome">Ingreso</button>
-      <button type="button" class="scan" id="scanBtn">Escanear factura</button>
-      <button type="button" id="addExpense">Gasto</button>
-    </div>
   `;
 
   document.querySelectorAll("[data-scope]").forEach((btn) => {
@@ -429,15 +456,128 @@ function renderHome() {
   document.getElementById("addIncome").onclick = () => openForm("income");
   document.getElementById("addExpense").onclick = () => openForm("expense");
   document.getElementById("scanBtn").onclick = openScan;
-  document.querySelectorAll("[data-filter]").forEach((btn) => {
-    btn.onclick = () => { state.filter = btn.dataset.filter; render(); };
-  });
+  document.getElementById("recordFilter").onchange = (event) => {
+    state.filter = event.currentTarget.value;
+    render();
+  };
   document.querySelectorAll("[data-edit]").forEach((btn) => {
     btn.onclick = () => openDetail(btn.dataset.kind, btn.dataset.edit);
   });
   document.querySelectorAll("[data-delete]").forEach((btn) => {
     btn.onclick = () => deleteRecord(btn.dataset.kind, btn.dataset.delete);
   });
+}
+
+function categoryAdminHtml() {
+  return `
+    <h2>Categorías</h2>
+    <p class="note">Agreguen, cambien o quiten categorías. En Registros siguen sirviendo de filtro.</p>
+    <div id="addCategoryForm" class="cat-add">
+      <input id="newCategoryName" maxlength="32" placeholder="Nueva categoría" value="${esc(state.categoryDraft)}">
+      <button class="primary" type="button" id="addCategoryBtn">Agregar categoría</button>
+    </div>
+    <div class="cat-list">
+      ${cats().map((cat) => `
+        <article class="cat-row">
+          ${state.editingCategory === cat.id ? `
+            <div class="cat-edit" data-rename="${esc(cat.id)}">
+              <input name="name" maxlength="32" value="${esc(cat.name)}">
+              <button class="primary" type="button" data-save-cat="${esc(cat.id)}">Guardar</button>
+              <button class="ghost" type="button" data-cancel-cat="1">Cancelar</button>
+            </div>
+          ` : `
+            <div>
+              <i class="swatch" style="background:${esc(cat.tint)}"></i>
+              <strong>${esc(cat.name)}</strong>
+            </div>
+            <div class="move-actions">
+              <button class="ghost" type="button" data-cat-edit="${esc(cat.id)}">Modificar</button>
+              ${cat.id === "otros" ? "" : `<button class="danger" type="button" data-cat-delete="${esc(cat.id)}">Eliminar</button>`}
+            </div>
+          `}
+        </article>
+      `).join("")}
+    </div>
+  `;
+}
+
+function bindCategoryAdmin() {
+  document.getElementById("addCategoryBtn")?.addEventListener("click", () => {
+    addCategory(document.getElementById("newCategoryName")?.value || "");
+  });
+  document.querySelectorAll("[data-cat-edit]").forEach((btn) => {
+    btn.onclick = () => {
+      state.editingCategory = btn.dataset.catEdit;
+      render();
+    };
+  });
+  document.querySelector("[data-cancel-cat]")?.addEventListener("click", () => {
+    state.editingCategory = "";
+    render();
+  });
+  document.querySelector("[data-save-cat]")?.addEventListener("click", (event) => {
+    const form = event.currentTarget.closest("[data-rename]");
+    renameCategory(event.currentTarget.dataset.saveCat, form?.querySelector("input[name='name']")?.value || "");
+  });
+  document.querySelectorAll("[data-cat-delete]").forEach((btn) => {
+    btn.onclick = () => deleteCategory(btn.dataset.catDelete);
+  });
+}
+
+function addCategory(raw) {
+  const name = String(raw || "").trim().slice(0, 32);
+  if (!name) {
+    toast("Escribe el nombre de la categoría.");
+    return;
+  }
+  if (cats().some((cat) => cat.name.toLowerCase() === name.toLowerCase())) {
+    toast("Esa categoría ya existe.");
+    return;
+  }
+  let id = slugCategory(name);
+  const used = new Set((state.ledger.categories || []).map((cat) => cat.id));
+  if (used.has(id)) id = `${id}-${Date.now().toString(16).slice(-4)}`;
+  const otros = state.ledger.categories.findIndex((cat) => cat.id === "otros" && !cat.deleted);
+  const record = { id, name, tint: nextCategoryTint(state.ledger), updatedAt: Date.now(), deleted: false };
+  if (otros >= 0) state.ledger.categories.splice(otros, 0, record);
+  else state.ledger.categories.push(record);
+  state.categoryDraft = "";
+  persistAndPublish();
+  toast(`Categoría ${name} agregada`);
+}
+
+function renameCategory(id, raw) {
+  const name = String(raw || "").trim().slice(0, 32);
+  const current = (state.ledger.categories || []).find((cat) => cat.id === id && !cat.deleted);
+  if (!current) return;
+  if (!name) {
+    toast("Escribe el nombre de la categoría.");
+    return;
+  }
+  current.name = name;
+  current.updatedAt = Date.now();
+  state.editingCategory = "";
+  persistAndPublish();
+  toast("Categoría actualizada");
+}
+
+function deleteCategory(id) {
+  if (id === "otros") return;
+  const current = (state.ledger.categories || []).find((cat) => cat.id === id && !cat.deleted);
+  if (!current) return;
+  if (!confirm(`¿Eliminar la categoría ${current.name}? Los gastos de esa categoría pasan a Otros.`)) return;
+  current.deleted = true;
+  current.updatedAt = Date.now();
+  for (const item of state.ledger.expenses) {
+    if (item.category === id) {
+      item.category = "otros";
+      item.updatedAt = Date.now();
+    }
+  }
+  if (state.ledger.budgets) delete state.ledger.budgets[id];
+  if (state.filter === id) state.filter = "all";
+  persistAndPublish();
+  toast("Categoría eliminada");
 }
 
 function deleteRecord(kind, id) {
@@ -458,7 +598,7 @@ function openForm(kind, existing) {
   state.draft = existing ? {
     kind,
     amount: String(existing.amount ?? ""),
-    category: expenseCategoryId(existing.category || "comida"),
+    category: expenseCategoryId(existing.category || "comida", state.ledger),
     source: existing.source || "Salario",
     person: existing.person || me(),
     date: existing.date || todayISO(),
@@ -498,7 +638,7 @@ function renderForm() {
           <label class="field"><span>Comercio</span><input name="merchant" maxlength="48" value="${esc(draft.merchant)}" placeholder="Supermercado, bomba, farmacia…"></label>
           <div class="field"><span>Categoría</span>
             <div class="choices">
-              ${CATEGORIES.map((cat) => `<button class="chip choice ${draft.category === cat.id ? "is-on" : ""}" type="button" data-category="${esc(cat.id)}">${esc(cat.name)}</button>`).join("")}
+              ${cats().map((cat) => `<button class="chip choice ${draft.category === cat.id ? "is-on" : ""}" type="button" data-category="${esc(cat.id)}">${esc(cat.name)}</button>`).join("")}
             </div>
           </div>
         ` : `
@@ -569,7 +709,7 @@ function renderForm() {
     };
     if (isExpense) {
       Object.assign(record, {
-        category: expenseCategoryId(state.draft.category),
+        category: expenseCategoryId(state.draft.category, state.ledger),
         merchant: form.merchant.value.trim(),
         method: state.draft.method,
         ocrText: state.draft.ocrText
@@ -638,8 +778,9 @@ function renderSettings() {
           </select>
         </label>
         <label class="field"><span>Frase familiar</span><input name="pin" type="password" minlength="4" value="${esc(state.device.pin || "")}"></label>
+        ${categoryAdminHtml()}
         <h2>Presupuesto del mes</h2>
-        ${CATEGORIES.map((cat) => `
+        ${cats().map((cat) => `
           <label class="field"><span>${esc(cat.name)}</span><input name="budget-${esc(cat.id)}" inputmode="decimal" value="${esc(budgets[cat.id] || "")}" placeholder="Sin tope"></label>
         `).join("")}
         <p class="note">La foto de la factura se queda en el teléfono que la tomó. La libreta compartida solo se abre en los teléfonos que entraron con la misma cuenta y la misma frase familiar.</p>
@@ -652,6 +793,7 @@ function renderSettings() {
   `;
   document.getElementById("backHome").onclick = goHome;
   document.getElementById("exportCsv").onclick = exportCsv;
+  bindCategoryAdmin();
   document.getElementById("settingsForm").addEventListener("submit", (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -666,7 +808,7 @@ function renderSettings() {
     const pinChanged = pin !== state.device.pin;
     state.device.pin = pin;
     const nextBudgets = {};
-    for (const cat of CATEGORIES) {
+    for (const cat of cats()) {
       const amount = parseAmount(data.get(`budget-${cat.id}`));
       if (amount) nextBudgets[cat.id] = amount;
     }
@@ -686,7 +828,7 @@ function exportCsv() {
     rows.push(["ingreso", item.date, item.person, item.source, "", item.amount, item.note || ""]);
   }
   for (const item of active(state.ledger.expenses).filter((row) => String(row.date || "").startsWith(period))) {
-    rows.push(["gasto", item.date, item.person, categoryById(item.category).name, item.merchant || "", item.amount, item.note || ""]);
+    rows.push(["gasto", item.date, item.person, catName(item.category), item.merchant || "", item.amount, item.note || ""]);
   }
   const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -1009,7 +1151,8 @@ scanRead.addEventListener("click", async () => {
 function boot() {
   state.device = loadJSON(DEVICE_KEY, null);
   const stored = loadJSON(LEDGER_KEY, null);
-  state.ledger = stored ? normalize(stored) : emptyLedger();
+  state.ledger = ensureCategories(stored ? normalize(stored) : emptyLedger());
+  saveLedger();
   if (state.device?.pin && people().length) startSync();
   render();
 }

@@ -104,6 +104,64 @@ a { color: var(--gold); }
   font-size: 13px;
 }
 
+.entrybar {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.entrybar button {
+  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.entrybar .entry-in {
+  color: var(--in);
+  border-color: rgba(61, 190, 134, 0.45);
+}
+
+.entrybar .entry-out {
+  color: var(--out);
+  border-color: rgba(255, 109, 92, 0.45);
+}
+
+.entrybar .scan {
+  background: var(--gold);
+  color: #23180a;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.cat-add {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cat-list { display: grid; gap: 8px; }
+
+.cat-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cat-row .move-actions { margin-top: 0; }
+
+.cat-edit {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  width: 100%;
+}
+
 .scopebar {
   display: flex;
   flex-wrap: wrap;
@@ -412,6 +470,17 @@ h2 {
 }
 
 .filters { flex-wrap: wrap; }
+
+.record-filter {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.record-filter span {
+  color: var(--muted);
+  font-size: 13px;
+}
 .chip {
   padding: 8px 12px;
   border-radius: 999px;
@@ -582,6 +651,8 @@ progress { width: 100%; height: 8px; }
 }
 
 @media (max-width: 800px) {
+  .entrybar, .cat-add, .cat-edit { grid-template-columns: 1fr; }
+  .cat-row { align-items: flex-start; flex-direction: column; }
   .balance, .layout, .kpis, .split { grid-template-columns: 1fr; }
   .year-months { grid-template-columns: repeat(2, 1fr); }
   .trend { gap: 3px; }
