@@ -308,9 +308,10 @@ function render() {
           const monthDone = monthTasks.filter((task) => task.status === "realizada").length;
           const fill = pct(monthDone, monthTasks.length);
           return `
-            <button type="button" class="${state.month === month ? "is-on" : ""} ${month === nowMonth ? "is-now" : ""}" data-month="${month}">
+            <button type="button" class="${state.month === month ? "is-on" : ""} ${month === nowMonth ? "is-now" : ""}" data-month="${month}" aria-label="${name}: ${fill}% de alcance, ${monthTasks.length} planificadas, ${monthDone} real">
               <small>${name}</small>
-              <strong>${monthTasks.length}</strong>
+              <strong>${fill}%</strong>
+              <em><span>Plan ${monthTasks.length}</span><span>Real ${monthDone}</span></em>
               <span class="month-fill"><i style="width:${fill}%"></i></span>
             </button>
           `;

@@ -206,8 +206,8 @@ h1.page {
 }
 
 .month-orbit button {
-  min-height: 64px;
-  padding: 8px 4px;
+  min-height: 86px;
+  padding: 8px 4px 10px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--card);
@@ -237,10 +237,26 @@ h1.page {
   font-weight: 560;
 }
 
+.month-orbit em {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 3px;
+  font-style: normal;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.month-orbit em span {
+  display: block;
+}
+
 .month-fill {
   display: block;
   height: 4px;
-  margin-top: 8px;
+  margin-top: 6px;
   border-radius: 99px;
   background: #090a0e;
   overflow: hidden;
@@ -538,6 +554,7 @@ input:focus, select:focus { border-color: rgba(228, 177, 90, 0.8); }
 @media (max-width: 900px) {
   .hero-card, .paths, .layout { grid-template-columns: 1fr; }
   .month-orbit { grid-template-columns: repeat(6, 1fr); }
+  .month-orbit em { font-size: 11px; }
   .faro { min-height: 220px; }
 }
 
@@ -545,6 +562,8 @@ input:focus, select:focus { border-color: rgba(228, 177, 90, 0.8); }
   .metas-app { padding: 12px 12px 40px; }
   .top { align-items: flex-start; flex-direction: column; }
   .month-orbit { grid-template-columns: repeat(4, 1fr); }
+  .month-orbit button { min-height: 92px; }
+  .month-orbit em { font-size: 11px; }
   .week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .week button { min-height: 70px; padding: 6px 2px; }
   .week strong { font-size: 15px; }
