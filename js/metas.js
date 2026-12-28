@@ -439,12 +439,24 @@ function render() {
             <button type="button" class="chip${state.who === "sonia" ? " is-on" : ""}" data-who="sonia">Sonia</button>
             <button type="button" class="chip${state.who === "luis" ? " is-on" : ""}" data-who="luis">Luis</button>
             <button type="button" class="chip${state.who === "familia" ? " is-on" : ""}" data-who="familia">Familia</button>
-            <button type="button" class="chip${state.status === "todos" ? " is-on" : ""}" data-status="todos">Cualquier estatus</button>
-            <button type="button" class="chip${state.status === "pendiente" ? " is-on" : ""}" data-status="pendiente">Pendiente</button>
-            <button type="button" class="chip${state.status === "realizada" ? " is-on" : ""}" data-status="realizada">Realizada</button>
-            <button type="button" class="chip${state.goal === "todos" ? " is-on" : ""}" data-goal="todos">Todos los bloques</button>
-            ${goals().map((goal) => `<button type="button" class="chip${state.goal === goal.id ? " is-on" : ""}" data-goal="${goal.id}">${escapeHtml(goal.title)}</button>`).join("")}
             ${state.month || state.day ? `<button type="button" class="chip" data-clear="1">Ver todo el año</button>` : ""}
+          </div>
+          <div class="task-filters">
+            <label class="field">
+              <span>Estatus</span>
+              <select id="filterStatus">
+                <option value="todos"${state.status === "todos" ? " selected" : ""}>Todos</option>
+                <option value="pendiente"${state.status === "pendiente" ? " selected" : ""}>Pendiente</option>
+                <option value="realizada"${state.status === "realizada" ? " selected" : ""}>Realizada</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Bloque</span>
+              <select id="filterGoal">
+                <option value="todos"${state.goal === "todos" ? " selected" : ""}>Todos los bloques</option>
+                ${goals().map((goal) => `<option value="${goal.id}"${state.goal === goal.id ? " selected" : ""}>${escapeHtml(goal.title)}</option>`).join("")}
+              </select>
+            </label>
           </div>
           <div id="taskList">
             ${visible.length ? visible.map((task) => {
@@ -533,18 +545,6 @@ document.addEventListener("click", (event) => {
   const who = event.target.closest("[data-who]");
   if (who) {
     state.who = who.dataset.who;
-    render();
-    return;
-  }
-  const status = event.target.closest("[data-status]");
-  if (status) {
-    state.status = status.dataset.status;
-    render();
-    return;
-  }
-  const goalFilter = event.target.closest("[data-goal]");
-  if (goalFilter) {
-    state.goal = goalFilter.dataset.goal;
     render();
     return;
   }
@@ -651,6 +651,19 @@ document.addEventListener("click", (event) => {
     save();
     render();
     toast("Bloque quitado. Las tareas pasaron a otro bloque.");
+  }
+});
+
+document.addEventListener("change", (event) => {
+  captureDraft();
+  if (event.target.id === "filterStatus") {
+    state.status = event.target.value;
+    render();
+    return;
+  }
+  if (event.target.id === "filterGoal") {
+    state.goal = event.target.value;
+    render();
   }
 });
 

@@ -480,6 +480,17 @@ input:focus, select:focus { border-color: rgba(228, 177, 90, 0.8); }
   margin-bottom: 12px;
 }
 
+.task-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.task-filters .field {
+  margin-bottom: 0;
+}
+
 .task {
   display: grid;
   gap: 8px;
@@ -571,4 +582,5 @@ input:focus, select:focus { border-color: rgba(228, 177, 90, 0.8); }
   h1.page { font-size: 34px; }
   .task-main { flex-direction: column; }
   .status-btn { align-self: flex-start; }
+  .task-filters { grid-template-columns: 1fr; }
 }
