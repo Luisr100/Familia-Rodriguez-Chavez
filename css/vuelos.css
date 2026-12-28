@@ -53,7 +53,7 @@ body.vuelos-page .menu-btn {
 
 .brand {
   margin: 0;
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.04em;
 }
@@ -416,6 +416,13 @@ body.vuelos-page .menu-btn {
 .empty {
   padding: 24px;
   color: var(--muted);
+}
+
+.source-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 @media (min-width: 720px) {
