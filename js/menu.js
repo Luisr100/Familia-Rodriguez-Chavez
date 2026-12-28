@@ -47,7 +47,7 @@ const PORTALS = [
     href: "vuelos.html",
     mark: "Vuelos",
     title: "Plan de Vuelos",
-    detail: "Busca origen, destino, fecha y pasajeros, y elige un vuelo Nimbo.",
+    detail: "Busca origen, destino, fecha y pasajeros, y elige un vuelo real.",
     action: "Buscar vuelos →"
   }
 ];
